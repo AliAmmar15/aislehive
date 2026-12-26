@@ -2,7 +2,9 @@ import type { NextConfig } from "next";
 
 const config: NextConfig = {
   poweredByHeader: false,
-  agentRules: false, // project instructions live in CLAUDE.md
+  // Project instructions live in CLAUDE.md, so Next.js should not write its own AGENTS.md.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   async headers() {
     return [
       {
