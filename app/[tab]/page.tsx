@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { AddDevice, RemoveDevice, ResetPin } from '@/components/admin-forms'
 import { SignedInShell } from '@/components/signed-in-shell'
-import { menuFor, roleNames, tabsFor } from '@/lib/roles'
+import { menuFor, pagesUnder, roleNames, tabsFor } from '@/lib/roles'
 import { getSession, isPersonalAdmin, type Session } from '@/lib/session'
 import { listDevices, listTeam } from '@/lib/team'
 
@@ -82,7 +82,11 @@ export default async function TabPage({ params }: PageProps<'/[tab]'>) {
     <SignedInShell session={session} title={tab.name} slug={slug}>
       {!adminTab && <div className="card"><p>{tab.purpose}</p><p className="note">Not built yet.</p></div>}
       {slug === 'invoices' && (
-        <ul className="card list"><li><Link href="/invoices/credits" prefetch={false}>Credits</Link></li></ul>
+        <ul className="card list">
+          {pagesUnder(slug, session.role).map((page) => (
+            <li key={page.slug}><Link href={`/${page.slug}`} prefetch={false}>{page.name}</Link></li>
+          ))}
+        </ul>
       )}
       {adminTab && !isPersonalAdmin(session) && (
         <div className="card"><p>Use your own login to open this. A PIN isn’t enough.</p></div>

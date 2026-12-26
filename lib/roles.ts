@@ -28,6 +28,13 @@ export const tabs: Tab[] = [
   { slug: 'settings', name: 'Settings', purpose: '', roles: ['admin'], adminTool: true },
 ]
 
+/** Pages that sit under a tab in the sidebar. */
+export const pagesUnder = (slug: string, role: Role) =>
+  slug !== 'invoices' ? [] : [
+    { slug: 'invoices/credits', name: 'Credits' },
+    ...(role === 'accounting' ? [{ slug: 'invoices/deliveries', name: 'Deliveries' }] : []),
+  ]
+
 export const tabsFor = (role: Role) => tabs.filter((tab) => tab.roles.includes(role))
 
 /** Up to five tabs fit in the bottom bar. Beyond that, the fifth place opens the rest. */

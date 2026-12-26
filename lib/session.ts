@@ -2,13 +2,15 @@ import 'server-only'
 import { cookies } from 'next/headers'
 import { cache } from 'react'
 import { asSession, query } from './db'
+import { SHARED_DEVICE_IDLE_SECONDS } from './idle'
 import type { Role } from './roles'
 import { hashToken, newToken } from './secrets'
 
-export const SHARED_DEVICE_IDLE_SECONDS = 180
 
 const SESSION = 'aislehive_session'
 const DEVICE = 'aislehive_device'
+const BROWSER = 'aislehive_browser'
+const LEFT = 'aislehive_left'
 const DAY = 60 * 60 * 24
 
 async function setCookie(name: string, value: string, maxAge: number) {
@@ -26,6 +28,8 @@ async function cookieHash(name: string) {
   return value ? hashToken(value) : null
 }
 
+export { SHARED_DEVICE_IDLE_SECONDS }
+
 export type Session = {
   tokenHash: string
   memberId: string
@@ -38,6 +42,8 @@ export type Session = {
 }
 
 export const getSession = cache(async (): Promise<Session | null> => {
+  // Someone who signs out with no signal can't tell the server, so their browser leaves this mark.
+  if ((await cookies()).has(LEFT)) return null
   const tokenHash = await cookieHash(SESSION)
   if (!tokenHash) return null
   return asSession(tokenHash, async (db) => {
@@ -58,6 +64,7 @@ export async function startSession(create: (tokenHash: string) => Promise<unknow
   const token = newToken()
   await create(hashToken(token))
   await setCookie(SESSION, token, 30 * DAY)
+  await setCookie(LEFT, '', 0)
 }
 
 export async function endSession() {
@@ -68,6 +75,16 @@ export async function endSession() {
 
 export const deviceTokenHash = () => cookieHash(DEVICE)
 export const rememberDevice = (token: string) => setCookie(DEVICE, token, 365 * DAY)
+
+/** Ties an upload pass to this browser. Scripts on the page can't read it. */
+export const browserHash = () => cookieHash(BROWSER)
+export async function rememberBrowser() {
+  const known = await browserHash()
+  if (known) return known
+  const token = newToken()
+  await setCookie(BROWSER, token, 365 * DAY)
+  return hashToken(token)
+}
 
 export async function getSharedDevice() {
   const hash = await deviceTokenHash()

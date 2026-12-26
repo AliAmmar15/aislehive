@@ -4,7 +4,12 @@ const globals = globalThis as { aislehivePool?: pg.Pool }
 
 function pool() {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set')
-  return (globals.aislehivePool ??= new pg.Pool({ connectionString: process.env.DATABASE_URL }))
+  if (!globals.aislehivePool) {
+    globals.aislehivePool = new pg.Pool({ connectionString: process.env.DATABASE_URL })
+    // A database restart drops idle connections. The next request opens a new one.
+    globals.aislehivePool.on('error', (error) => console.error('Lost an idle database connection:', error.message))
+  }
+  return globals.aislehivePool
 }
 
 export async function query<Row extends pg.QueryResultRow>(sql: string, values: unknown[] = []) {

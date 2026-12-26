@@ -1,7 +1,8 @@
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import pg from 'pg'
+import { newPhotoKey } from '../lib/photo-keys.ts'
 import { addMadeUpStores, type LocalSecrets, migrate, newSecrets, startDatabase } from './database.ts'
 
 const root = path.join(import.meta.dirname, '..')
@@ -10,10 +11,12 @@ const secretsFile = path.join(local, 'secrets.json')
 const loginsFile = path.join(local, 'demo-logins.txt')
 
 mkdirSync(local, { recursive: true })
-if (!existsSync(secretsFile)) {
-  writeFileSync(secretsFile, JSON.stringify(newSecrets(), null, 2), { mode: 0o600 })
-}
-const secrets: LocalSecrets = JSON.parse(readFileSync(secretsFile, 'utf8'))
+const saved: Partial<LocalSecrets> = existsSync(secretsFile) ? JSON.parse(readFileSync(secretsFile, 'utf8')) : {}
+const secrets: LocalSecrets = { ...newSecrets(), ...saved }
+// The old photo keys stay behind the new one, so waiting and saved photos still open.
+if (process.argv.includes('--new-photo-key')) secrets.photoKeys = [newPhotoKey(), ...secrets.photoKeys]
+writeFileSync(secretsFile, JSON.stringify(secrets, null, 2), { mode: 0o600 })
+process.env.PHOTO_KEYS = JSON.stringify(secrets.photoKeys)
 process.env.PIN_PEPPER = secrets.pinPepper
 
 console.log('Starting the database...')
@@ -36,7 +39,11 @@ console.log(`\nMade-up people you can sign in as (also saved in .local/demo-logi
 console.log(readFileSync(loginsFile, 'utf8'))
 console.log('Open http://localhost:3000 once it says Ready. Press Ctrl+C to stop.\n')
 
-const web = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'dev', '-H', 'localhost', '-p', '3000'], {
+// The built app is closest to the real thing. Use it to try losing the signal.
+const built = process.argv.includes('--built')
+const next = 'node_modules/next/dist/bin/next'
+if (built) execFileSync(process.execPath, [next, 'build'], { cwd: root, stdio: 'inherit' })
+const web = spawn(process.execPath, [next, built ? 'start' : 'dev', '-H', 'localhost', '-p', '3000'], {
   cwd: root,
   stdio: 'inherit',
   env: { ...process.env, DATABASE_URL: database.appUrl, NEXT_TELEMETRY_DISABLED: '1' },

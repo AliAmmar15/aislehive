@@ -8,13 +8,16 @@ export const problem = (status: number, message: string) =>
 export const ok = (body: object = { ok: true }) =>
   NextResponse.json(body, { headers: { 'Cache-Control': 'no-store' } })
 
-export const isId = (value: unknown): value is string =>
-  typeof value === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)
+export { isId } from './deliveries'
+
+export function fromAnotherSite(request: Request) {
+  const origin = request.headers.get('origin')
+  return !!origin && (!URL.canParse(origin) || new URL(origin).host !== request.headers.get('host'))
+}
 
 /** Reads a JSON request, refusing ones sent by another website. */
 export async function readBody(request: Request): Promise<Record<string, unknown> | NextResponse> {
-  const origin = request.headers.get('origin')
-  if (origin && (!URL.canParse(origin) || new URL(origin).host !== request.headers.get('host'))) {
+  if (fromAnotherSite(request)) {
     return problem(403, 'This request came from another website.')
   }
   if (!request.headers.get('content-type')?.startsWith('application/json')) {
