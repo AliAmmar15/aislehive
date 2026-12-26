@@ -48,14 +48,18 @@ Use color to show what needs attention, never as decoration. Use real grocery wo
 | Part | Size |
 | --- | --- |
 | Main cards | 22px corners |
-| Rows, tiles, photos and inputs | 16px corners |
+| Rows, tiles, photos and inputs, except the Ask box | 16px corners |
+| Ask box | 22px corners |
 | Chips and claim status badges | 10px corners |
-| Buttons, filters and AI state badges | Fully rounded |
+| Buttons, filters and AI state badges, except PIN keys and name buttons | Fully rounded |
+| PIN keys and the name buttons on shared device sign-in | 16px corners |
 | Any button or link that is a main target | At least 48px tall |
 | PIN keys | 64px tall |
 | Plus and minus buttons when counting a delivery (not built yet) | At least 56px |
 
-- Buttons fill the width on phones. On laptops they fit their text, at least 160px wide.
+- Buttons fill the width on phones. On laptops they fit their text, at least 160px wide. There are two exceptions:
+  - Buttons inside Team and Settings rows, such as Set new PIN and Remove, stay small on every screen.
+  - The Sign in button fills its column on every screen.
 - Leave space at the bottom of phone screens so the navigation never covers content.
 
 ## Icons
