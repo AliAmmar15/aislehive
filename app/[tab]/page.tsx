@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { AddDevice, RemoveDevice, ResetPin } from '@/components/admin-forms'
 import { Shell } from '@/components/shell'
-import { roleNames, tabsFor } from '@/lib/roles'
+import { menuFor, roleNames, tabsFor } from '@/lib/roles'
 import { getSession, isPersonalAdmin, type Session } from '@/lib/session'
 import { listDevices, listTeam } from '@/lib/team'
 
@@ -59,13 +59,14 @@ export default async function TabPage({ params }: PageProps<'/[tab]'>) {
   const session = await getSession()
   if (!session) redirect('/sign-in')
   const { tab: slug } = await params
-  const allowed = tabsFor(session.role)
 
   if (slug === 'more') {
+    const { more } = menuFor(session.role)
+    if (!more.length) notFound()
     return (
       <Shell session={session} title="More" slug="more">
         <ul className="card list">
-          {allowed.map((tab) => (
+          {more.map((tab) => (
             <li key={tab.slug}><Link href={`/${tab.slug}`} prefetch={false}>{tab.name}</Link></li>
           ))}
         </ul>
@@ -73,7 +74,7 @@ export default async function TabPage({ params }: PageProps<'/[tab]'>) {
     )
   }
 
-  const tab = allowed.find((t) => t.slug === slug)
+  const tab = tabsFor(session.role).find((t) => t.slug === slug)
   if (!tab) notFound()
 
   const adminTab = slug === 'team' || slug === 'settings'

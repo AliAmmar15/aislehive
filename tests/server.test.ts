@@ -101,6 +101,30 @@ test('each role opens only its own tabs', async () => {
   }
 })
 
+test('Ask is in the bottom bar for office roles, and More lists only what the bar leaves out', async () => {
+  const menus: Record<Role, { bar: string[]; more: string[] }> = {
+    admin: {
+      bar: ['', 'ask', 'deliveries', 'inventory', 'more'],
+      more: ['invoices', 'sales', 'review', 'products', 'reporting', 'team', 'pos', 'settings'],
+    },
+    manager: {
+      bar: ['', 'ask', 'deliveries', 'inventory', 'more'],
+      more: ['invoices', 'sales', 'review', 'products', 'reporting'],
+    },
+    accounting: { bar: ['', 'ask', 'invoices', 'sales', 'reporting'], more: [] },
+    team_member: { bar: ['', 'deliveries', 'inventory'], more: [] },
+  }
+  const links = (html = '') => [...html.matchAll(/<a[^>]* href="\/([^"]*)"/g)].map((m) => m[1])
+  for (const [role, { bar, more }] of Object.entries(menus) as [Role, (typeof menus)[Role]][]) {
+    const browser = await signedIn(db.maple, role)
+    const home = (await browser.request('/')).text
+    assert.deepEqual(links(home.match(/<nav.*?<\/nav>/s)?.[0]), bar, role)
+    const page = await browser.request('/more')
+    assert.equal(page.status, more.length ? 200 : 404, role)
+    if (more.length) assert.deepEqual(links(page.text.match(/<main.*?<\/main>/s)?.[0]), more, role)
+  }
+})
+
 test('with their own login, office roles get costs and team members do not', async () => {
   for (const role of ['admin', 'manager', 'accounting'] as const) {
     const { json } = await (await signedIn(db.maple, role)).request('/api/items')

@@ -15,11 +15,11 @@ const floor: Role[] = ['admin', 'manager', 'team_member']
 
 export const tabs: Tab[] = [
   { slug: '', name: 'Dashboard', purpose: '', roles: [...office, 'team_member'] },
+  { slug: 'ask', name: 'Ask', purpose: 'Ask the AI manager about the store’s own data.', roles: office },
   { slug: 'deliveries', name: 'Deliveries', purpose: 'Check what arrived against the vendor’s invoice.', roles: floor },
   { slug: 'inventory', name: 'Inventory', purpose: 'Quick counts, stock estimates and waste.', roles: floor },
   { slug: 'invoices', name: 'Invoices', purpose: 'Vendor bills and the credits owed to the store.', roles: office },
   { slug: 'sales', name: 'Sales', purpose: 'Daily totals and item sales from the register.', roles: office },
-  { slug: 'ask', name: 'Ask', purpose: 'Ask the AI manager about the store’s own data.', roles: office },
   { slug: 'review', name: 'Review', purpose: 'Fix unclear invoice lines and approve prices.', roles: operations },
   { slug: 'products', name: 'Products', purpose: 'Prices, vendors and item details.', roles: operations },
   { slug: 'reporting', name: 'Reporting', purpose: 'One weekly page of money found and recovered.', roles: office },
@@ -29,3 +29,10 @@ export const tabs: Tab[] = [
 ]
 
 export const tabsFor = (role: Role) => tabs.filter((tab) => tab.roles.includes(role))
+
+/** Up to five tabs fit in the bottom bar. Beyond that, the fifth place opens the rest. */
+export function menuFor(role: Role) {
+  const allowed = tabsFor(role)
+  const inBar = allowed.length > 5 ? 4 : 5
+  return { bar: allowed.slice(0, inBar), more: allowed.slice(inBar) }
+}

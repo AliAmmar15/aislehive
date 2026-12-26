@@ -1,14 +1,13 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import { roleNames, tabsFor } from '@/lib/roles'
+import { menuFor, roleNames } from '@/lib/roles'
 import { type Session, SHARED_DEVICE_IDLE_SECONDS } from '@/lib/session'
 import { IdleSignOut, SignOutButton } from './session-controls'
 
 type Props = { session: Session; title: string; slug: string; children: ReactNode }
 
 export function Shell({ session, title, slug, children }: Props) {
-  const tabs = tabsFor(session.role)
-  const bar = tabs.length > 4 ? tabs.slice(0, 3) : tabs
+  const { bar, more } = menuFor(session.role)
   const inBar = bar.some((tab) => tab.slug === slug)
 
   return (
@@ -30,7 +29,7 @@ export function Shell({ session, title, slug, children }: Props) {
             {tab.name}
           </Link>
         ))}
-        {tabs.length > 4 && (
+        {more.length > 0 && (
           <Link href="/more" prefetch={false} aria-current={inBar ? undefined : 'page'}>More</Link>
         )}
       </nav>
