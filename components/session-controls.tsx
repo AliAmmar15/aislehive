@@ -7,7 +7,7 @@ async function leave() {
   window.location.replace('/sign-in')
 }
 
-export const SignOutButton = () => <button className="quiet" onClick={leave}>Sign out</button>
+export const SignOutButton = () => <button className="sign-out" onClick={leave}>Sign out</button>
 
 /** Signs out an unattended shared device. The server applies the same limit by itself. */
 export function IdleSignOut({ seconds }: { seconds: number }) {

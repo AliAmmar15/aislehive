@@ -101,28 +101,46 @@ test('each role opens only its own tabs', async () => {
   }
 })
 
-test('Ask is in the bottom bar for office roles, and More lists only what the bar leaves out', async () => {
-  const menus: Record<Role, { bar: string[]; more: string[] }> = {
+test('the bottom bar, More and the laptop sidebar show the right tabs for each role', async () => {
+  const menus: Record<Role, { bar: string[]; more: string[]; side: string[] }> = {
     admin: {
-      bar: ['', 'ask', 'deliveries', 'inventory', 'more'],
+      bar: ['', 'deliveries', 'inventory', 'ask', 'more'],
       more: ['invoices', 'sales', 'review', 'products', 'reporting', 'team', 'pos', 'settings'],
+      side: ['', 'deliveries', 'inventory', 'ask', 'invoices', 'invoices/credits', 'sales', 'review', 'products', 'reporting', 'team', 'pos', 'settings'],
     },
     manager: {
-      bar: ['', 'ask', 'deliveries', 'inventory', 'more'],
+      bar: ['', 'deliveries', 'inventory', 'ask', 'more'],
       more: ['invoices', 'sales', 'review', 'products', 'reporting'],
+      side: ['', 'deliveries', 'inventory', 'ask', 'invoices', 'invoices/credits', 'sales', 'review', 'products', 'reporting'],
     },
-    accounting: { bar: ['', 'ask', 'invoices', 'sales', 'reporting'], more: [] },
-    team_member: { bar: ['', 'deliveries', 'inventory'], more: [] },
+    accounting: {
+      bar: ['', 'ask', 'invoices', 'sales', 'reporting'],
+      more: [],
+      side: ['', 'ask', 'invoices', 'invoices/credits', 'sales', 'reporting'],
+    },
+    team_member: { bar: ['', 'deliveries', 'inventory'], more: [], side: ['', 'deliveries', 'inventory'] },
   }
   const links = (html = '') => [...html.matchAll(/<a[^>]* href="\/([^"]*)"/g)].map((m) => m[1])
-  for (const [role, { bar, more }] of Object.entries(menus) as [Role, (typeof menus)[Role]][]) {
+  for (const [role, { bar, more, side }] of Object.entries(menus) as [Role, (typeof menus)[Role]][]) {
     const browser = await signedIn(db.maple, role)
     const home = (await browser.request('/')).text
-    assert.deepEqual(links(home.match(/<nav.*?<\/nav>/s)?.[0]), bar, role)
+    assert.deepEqual(links(home.match(/<nav class="bar".*?<\/nav>/s)?.[0]), bar, role)
+    assert.deepEqual(links(home.match(/<aside.*?<\/aside>/s)?.[0]), side, role)
     const page = await browser.request('/more')
     assert.equal(page.status, more.length ? 200 : 404, role)
     if (more.length) assert.deepEqual(links(page.text.match(/<main.*?<\/main>/s)?.[0]), more, role)
   }
+})
+
+test('the finished app has no sample screens, and Credits follows Invoices access', async () => {
+  const admin = await signedIn(db.maple, 'admin')
+  for (const url of ['/preview', '/preview/dashboard', '/preview/ask', '/preview/record/claim-104']) {
+    const { status, text } = await admin.request(url)
+    assert.equal(status, 404, url)
+    assert.doesNotMatch(text, /Valley Bakery/, url)
+  }
+  assert.equal((await admin.request('/invoices/credits')).status, 200)
+  assert.equal((await (await signedIn(db.maple, 'team_member')).request('/invoices/credits')).status, 404)
 })
 
 test('with their own login, office roles get costs and team members do not', async () => {

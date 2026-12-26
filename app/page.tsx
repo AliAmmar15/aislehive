@@ -1,9 +1,8 @@
 import { redirect } from 'next/navigation'
-import { Shell } from '@/components/shell'
+import { SignedInShell } from '@/components/signed-in-shell'
 import { listItems } from '@/lib/items'
+import { dollars } from '@/lib/money'
 import { getSession } from '@/lib/session'
-
-const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`
 
 export default async function Dashboard() {
   const session = await getSession()
@@ -11,7 +10,7 @@ export default async function Dashboard() {
   const items = await listItems(session)
 
   return (
-    <Shell session={session} title="Dashboard" slug="">
+    <SignedInShell session={session} title="Dashboard" slug="">
       <p className="note">The daily briefing will go here. For now, this shows made-up items.</p>
       <section className="card">
         <h2>Sample items</h2>
@@ -39,6 +38,6 @@ export default async function Dashboard() {
           <p className="note">Costs and profit are hidden with a PIN. Use your own login to see them.</p>
         )}
       </section>
-    </Shell>
+    </SignedInShell>
   )
 }

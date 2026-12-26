@@ -1,39 +1,99 @@
+import {
+  Archive, ChartNoAxesColumn, ClipboardCheck, CreditCard, Ellipsis, FileText, House, type LucideIcon,
+  MessageCircle, Plug, Receipt, Settings, Tag, Truck, Users,
+} from 'lucide-react'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import { menuFor, roleNames } from '@/lib/roles'
-import { type Session, SHARED_DEVICE_IDLE_SECONDS } from '@/lib/session'
-import { IdleSignOut, SignOutButton } from './session-controls'
+import { menuFor, type Role, roleNames, tabsFor } from '@/lib/roles'
+import { SignOutButton } from './session-controls'
 
-type Props = { session: Session; title: string; slug: string; children: ReactNode }
+const icons: Record<string, LucideIcon> = {
+  '': House, deliveries: Truck, inventory: Archive, ask: MessageCircle, invoices: FileText,
+  sales: Receipt, review: ClipboardCheck, products: Tag, reporting: ChartNoAxesColumn,
+  team: Users, pos: Plug, settings: Settings, more: Ellipsis, 'invoices/credits': CreditCard,
+}
 
-export function Shell({ session, title, slug, children }: Props) {
-  const { bar, more } = menuFor(session.role)
-  const inBar = bar.some((tab) => tab.slug === slug)
+type Props = {
+  person: { name: string; role: Role; storeName: string }
+  slug: string
+  title: string
+  subtitle?: ReactNode
+  /** Shown above the title on laptops, where the store name is already in the sidebar. */
+  day?: string
+  back?: ReactNode
+  action?: ReactNode
+  linkTo?: (slug: string) => string
+  dark?: boolean
+  children: ReactNode
+}
+
+export function Shell({ person, slug, title, subtitle, day, back, action, linkTo = (s) => `/${s}`, dark, children }: Props) {
+  const { bar, more } = menuFor(person.role)
+  const tabs = tabsFor(person.role)
+  const section = slug.split('/')[0]
+  const firstName = person.name.split(' ')[0]
+  const initials = person.name.split(' ').map((part) => part[0]).join('')
+  const barSlug = bar.some((tab) => tab.slug === section) ? section : 'more'
+
+  const link = (to: string, name: string, current: boolean) => {
+    const Icon = icons[to]
+    return (
+      <Link key={to} href={linkTo(to)} prefetch={false} aria-current={current ? 'page' : undefined}>
+        <Icon aria-hidden size={22} strokeWidth={1.8} />
+        <span>{name}</span>
+      </Link>
+    )
+  }
+  const sideLinks = (adminTool: boolean) =>
+    tabs.filter((tab) => !!tab.adminTool === adminTool).map((tab) => (
+      <li key={tab.slug}>
+        {link(tab.slug, tab.name, slug === tab.slug)}
+        {tab.slug === 'invoices' && <div className="nested">{link('invoices/credits', 'Credits', slug === 'invoices/credits')}</div>}
+      </li>
+    ))
 
   return (
-    <>
-      <header>
-        <div>
-          <strong>{session.storeName}</strong>
-          <span>{session.name} · {roleNames[session.role]}</span>
+    <div className="app" data-theme={dark ? 'dark' : undefined}>
+      <aside className="side">
+        <div className="side-brand"><strong>AisleHive</strong><span>{person.storeName}</span></div>
+        <nav aria-label="All tabs">
+          <ul>{sideLinks(false)}</ul>
+          {tabs.some((tab) => tab.adminTool) && (
+            <><h2 id="admin-tabs">Admin</h2><ul aria-labelledby="admin-tabs">{sideLinks(true)}</ul></>
+          )}
+        </nav>
+        <div className="side-person">
+          <span className="initials" aria-hidden>{initials}</span>
+          <span>{firstName} · {roleNames[person.role]}</span>
+          <SignOutButton />
         </div>
-        <SignOutButton />
-      </header>
-      <main>
-        <h1>{title}</h1>
-        {children}
-      </main>
-      <nav aria-label="Main">
-        {bar.map((tab) => (
-          <Link key={tab.slug} href={`/${tab.slug}`} prefetch={false} aria-current={tab.slug === slug ? 'page' : undefined}>
-            {tab.name}
-          </Link>
-        ))}
-        {more.length > 0 && (
-          <Link href="/more" prefetch={false} aria-current={inBar ? undefined : 'page'}>More</Link>
-        )}
+      </aside>
+
+      <div className="page">
+        <header className={day ? 'top' : 'top no-day'}>
+          {back ?? <span className="top-store">{person.storeName}</span>}
+          {day && <span className="top-day">{day}</span>}
+          <div className="top-end">
+            <details className="person">
+              <summary>{action ? firstName : `${firstName} · ${roleNames[person.role]}`}</summary>
+              <div><SignOutButton /></div>
+            </details>
+            {action}
+          </div>
+        </header>
+        <main>
+          <div className="heading">
+            <h1>{title}</h1>
+            {subtitle && <p>{subtitle}</p>}
+          </div>
+          {children}
+        </main>
+      </div>
+
+      <nav className="bar" aria-label="Main tabs">
+        {bar.map((tab) => link(tab.slug, tab.name, tab.slug === barSlug))}
+        {more.length > 0 && link('more', 'More', barSlug === 'more')}
       </nav>
-      {session.sharedDevice && <IdleSignOut seconds={SHARED_DEVICE_IDLE_SECONDS} />}
-    </>
+    </div>
   )
 }

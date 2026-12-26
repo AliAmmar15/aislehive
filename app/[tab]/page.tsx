@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { AddDevice, RemoveDevice, ResetPin } from '@/components/admin-forms'
-import { Shell } from '@/components/shell'
+import { SignedInShell } from '@/components/signed-in-shell'
 import { menuFor, roleNames, tabsFor } from '@/lib/roles'
 import { getSession, isPersonalAdmin, type Session } from '@/lib/session'
 import { listDevices, listTeam } from '@/lib/team'
@@ -64,13 +64,13 @@ export default async function TabPage({ params }: PageProps<'/[tab]'>) {
     const { more } = menuFor(session.role)
     if (!more.length) notFound()
     return (
-      <Shell session={session} title="More" slug="more">
+      <SignedInShell session={session} title="More" slug="more">
         <ul className="card list">
           {more.map((tab) => (
             <li key={tab.slug}><Link href={`/${tab.slug}`} prefetch={false}>{tab.name}</Link></li>
           ))}
         </ul>
-      </Shell>
+      </SignedInShell>
     )
   }
 
@@ -79,13 +79,16 @@ export default async function TabPage({ params }: PageProps<'/[tab]'>) {
 
   const adminTab = slug === 'team' || slug === 'settings'
   return (
-    <Shell session={session} title={tab.name} slug={slug}>
+    <SignedInShell session={session} title={tab.name} slug={slug}>
       {!adminTab && <div className="card"><p>{tab.purpose}</p><p className="note">Not built yet.</p></div>}
+      {slug === 'invoices' && (
+        <ul className="card list"><li><Link href="/invoices/credits" prefetch={false}>Credits</Link></li></ul>
+      )}
       {adminTab && !isPersonalAdmin(session) && (
         <div className="card"><p>Use your own login to open this. A PIN isn’t enough.</p></div>
       )}
       {slug === 'team' && isPersonalAdmin(session) && <Team session={session} />}
       {slug === 'settings' && isPersonalAdmin(session) && <Settings session={session} />}
-    </Shell>
+    </SignedInShell>
   )
 }

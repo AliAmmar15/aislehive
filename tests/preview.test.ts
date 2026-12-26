@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict'
+import { type ChildProcess, spawn } from 'node:child_process'
+import path from 'node:path'
+import { after, before, test } from 'node:test'
+import { freePort } from './setup.ts'
+
+let web: ChildProcess
+let site: string
+
+before(async () => {
+  const port = await freePort()
+  site = `http://localhost:${port}/preview`
+  web = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'dev', '-H', 'localhost', '-p', String(port)], {
+    cwd: path.join(import.meta.dirname, '..'),
+    env: { ...process.env, NODE_ENV: 'development' },
+    stdio: ['ignore', 'ignore', 'inherit'],
+  })
+  const deadline = Date.now() + 60_000
+  while (!(await fetch(`${site}/dashboard`).catch(() => null))?.ok) {
+    if (Date.now() > deadline || web.exitCode !== null) throw new Error('The preview did not start')
+    await new Promise((resolve) => setTimeout(resolve, 200))
+  }
+})
+after(async () => {
+  if (!web || web.exitCode !== null) return
+  const stopped = new Promise((resolve) => web.once('exit', resolve))
+  web.kill()
+  await stopped
+})
+
+const get = async (screen: string, as: string, extra = '') => {
+  const response = await fetch(`${site}/${screen}?as=${as}${extra}`)
+  const html = await response.text()
+  const main = html.match(/<main.*?<\/main>/s)?.[0] ?? ''
+  const text = main.replace(/<!--.*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ')
+  return { status: response.status, html, main, text }
+}
+const records = [
+  'record/claim-104', 'record/claim-103', 'record/claim-102', 'record/claim-98', 'record/invoice-4812', 'record/invoice-771',
+  'record/filed', 'record/price-changes', 'record/stock-milk', 'record/stock-yogurt', 'record/sales-milk',
+]
+const screens = ['dashboard', 'ask', 'invoices/credits', 'inventory', 'invoices', 'more', ...records]
+
+test('every screen agrees on $52.80 open and $42.00 recovered', async () => {
+  const [home, credits, ask] = await Promise.all(['dashboard', 'invoices/credits', 'ask'].map((s) => get(s, 'admin')))
+  assert.match(home.text, /Open credits · \$52\.80/)
+  assert.match(home.text, /\$42\.00 recovered/)
+  assert.doesNotMatch(home.text, /Metro Dry Goods|Paid/)
+  assert.match(credits.text, /\$52\.80 open/)
+  assert.match(credits.text, /\$42\.00 recovered/)
+  assert.match(ask.text, /Three open claims total \$52\.80/)
+  assert.match(ask.text, /Valley Bakery, \$9\.80 [^$]*still a draft/)
+})
+
+test('Ask counts exactly the sources it links to, and every link opens', async () => {
+  const { main, text } = await get('ask', 'admin')
+  const counts = [...text.matchAll(/· (\d+) sources/g)].map((m) => Number(m[1]))
+  const lists = [...main.matchAll(/<ul class="sources">.*?<\/ul>/gs)].map((m) => [...m[0].matchAll(/href="\/preview\/([^?"]+)/g)].map((l) => l[1]))
+  assert.deepEqual(counts, lists.map((l) => l.length))
+  assert.deepEqual(lists[0], ['record/claim-104', 'record/claim-103', 'record/claim-102'])
+  assert.doesNotMatch(text, /order/i)
+  for (const link of lists.flat()) assert.equal((await get(link, 'admin')).status, 200, link)
+})
+
+test('with a PIN, no role receives costs, claim amounts or profit', async () => {
+  for (const role of ['admin-pin', 'manager-pin', 'accounting-pin']) {
+    for (const screen of screens) {
+      const { html } = await get(screen, role)
+      if (screen !== 'record/price-changes') assert.doesNotMatch(html, /\$\d+\.\d\d/, `${role} on ${screen}`)
+      assert.doesNotMatch(html, /9\.80|52\.80|4\.90|3\.19|3\.38|CostCents|amountCents|Cost went up/, `${role} on ${screen}`)
+    }
+  }
+  assert.match((await get('record/price-changes', 'manager')).text, /\$3\.19/)
+})
+
+test('team members see no dollar amounts and no credits, with a PIN or their own login', async () => {
+  for (const who of ['team_member', 'team_member-pin']) {
+    for (const screen of screens) {
+      const { html, status } = await get(screen, who)
+      assert.doesNotMatch(html, /\$\d+\.\d\d|amountCents|CostCents|Open credits|Valley Bakery/, `${who} on ${screen}`)
+      const allowed = ['dashboard', 'inventory', 'record/stock-milk', 'record/stock-yogurt'].includes(screen)
+      assert.equal(status, allowed ? 200 : 404, `${who} on ${screen}`)
+    }
+  }
+})
+
+test('approvals show only to people who can approve, and "all caught up" replaces the card', async () => {
+  for (const who of ['admin', 'manager']) assert.match((await get('dashboard', who)).main, /<section class="approval"/)
+  const calm = await get('dashboard', 'admin', '&state=caught-up')
+  assert.doesNotMatch(calm.main, /<section class="approval"/)
+  assert.match(calm.text, /You’re all caught up/)
+  assert.doesNotMatch((await get('dashboard', 'accounting')).main, /<section class="approval"/)
+  assert.doesNotMatch((await get('invoices/credits', 'accounting')).main, /<section class="approval"/)
+  assert.doesNotMatch((await get('invoices/credits', 'manager-pin')).text, /Approve & send/)
+})
+
+test('stock appears only for counted items, never from a delivery alone', async () => {
+  const { text } = await get('inventory', 'manager')
+  assert.match(text, /Whole Milk, 1 gal About 14 gallons May run out Friday/)
+  assert.match(text, /Country White Bread Not counted Count it once to see stock/)
+  assert.doesNotMatch(text, /trays/)
+})

@@ -44,6 +44,7 @@ TypeScript, Next.js and Postgres with row-level security. These are suggestions 
 ## Commands
 
 - `npm run demo` runs the app with a local database and made-up stores at http://localhost:3000.
+- Sample screens are at http://localhost:3000/preview while the demo runs. They are switched off in the built app.
 - `npm test` builds the app and runs every test. Run one file with `node --test tests/database.test.ts`.
 - `npm run typecheck` checks types.
 
