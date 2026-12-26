@@ -41,4 +41,18 @@ TypeScript, Next.js and Postgres with row-level security. These are suggestions 
 - Test each role, including what it must not see, by calling the server directly as well as using the screens.
 - Check the screens at phone size.
 
-Add the commands for running and testing the app here once they exist.
+## Commands
+
+- `cp .env.example .env`, then `docker compose up -d` (or any local Postgres 16): one-time setup
+- `npm install` then `npm run db:setup`: create the database and made-up stores
+- `npm run dev`: run the app at http://localhost:3000
+- `npm test`: build, then test the database rules and the running server
+- `npm run typecheck`: check types
+- `npm run db:reset`: erase the local database and start again
+
+## How store separation works
+
+- `db/migrations/001_foundation.sql` holds the rules. The app passes the database a sign-in token, never a store ID.
+- Every new table needs a `store_id`, row-level security, and links that include `store_id`. A test fails if the first two are missing.
+- Put costs, margins and profit in tables guarded by `app.can_see_costs()`.
+- Never edit a migration that has been merged. Add a new one.
