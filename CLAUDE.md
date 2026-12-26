@@ -41,4 +41,10 @@ TypeScript, Next.js and Postgres with row-level security. These are suggestions 
 - Test each role, including what it must not see, by calling the server directly as well as using the screens.
 - Check the screens at phone size.
 
-Add the commands for running and testing the app here once they exist.
+## Commands
+
+- `npm run demo` runs the app with a local database and made-up stores at http://localhost:3000.
+- `npm test` builds the app and runs every test. Run one file with `node --test tests/database.test.ts`.
+- `npm run typecheck` checks types.
+
+Database changes go in a new file in `db/migrations`. The app's database account can only read tables. Changes go through database functions that check the session.
