@@ -30,6 +30,7 @@ async function signIn(store: string, role: Role, kind: 'personal' | 'pin' = 'per
 
 const count = async (table: string) => (await app.query(`select id from ${table}`)).rowCount
 const costRows = async () => (await app.query('select * from item_costs')).rowCount
+const priceRows = async () => (await app.query('select * from item_prices')).rowCount
 const refused = { code: '42501' }
 
 test('the website’s database account cannot switch the separation rules off', async () => {
@@ -48,6 +49,7 @@ test('without a sign-in, the database returns nothing', async () => {
   await app.query(`select set_config('app.session', '', false)`)
   for (const table of ['stores', 'members', 'items', 'devices']) assert.equal(await count(table), 0, table)
   assert.equal(await costRows(), 0)
+  assert.equal(await priceRows(), 0)
 })
 
 test('each store sees only its own records, even when it asks for everything', async () => {
@@ -55,7 +57,7 @@ test('each store sees only its own records, even when it asks for everything', a
     await signIn(store, 'admin')
     const stores = await app.query('select id, name from stores')
     assert.deepEqual(stores.rows.map((r) => r.name), [store])
-    for (const [table, expected] of [['members', 4], ['items', 3], ['item_costs', 3], ['devices', 1]] as const) {
+    for (const [table, expected] of [['members', 4], ['items', 3], ['item_prices', 3], ['item_costs', 3], ['devices', 1]] as const) {
       const { rows } = await app.query(`select store_id from ${table}`)
       assert.equal(rows.length, expected, table)
       assert.ok(rows.every((r) => r.store_id === stores.rows[0].id), table)
@@ -72,6 +74,7 @@ test('asking for another store’s records by their exact ID returns nothing', a
   assert.equal(ids.length, 3)
   await signIn(db.maple, 'admin')
   assert.equal((await app.query('select id from items where id = any($1)', [ids])).rowCount, 0)
+  assert.equal((await app.query('select item_id from item_prices where item_id = any($1)', [ids])).rowCount, 0)
   assert.equal((await app.query('select item_id from item_costs where item_id = any($1)', [ids])).rowCount, 0)
 })
 
@@ -87,12 +90,30 @@ test('the database gives costs only to office roles using their own login', asyn
   }
 })
 
+test('the database never gives a team member a price or a cost', async () => {
+  for (const store of [db.maple, db.harbor]) {
+    for (const kind of ['personal', 'pin'] as const) {
+      await signIn(store, 'team_member', kind)
+      assert.equal(await count('items'), 3)
+      assert.equal(await priceRows(), 0, kind)
+      assert.equal(await costRows(), 0, kind)
+      await assert.rejects(app.query('select price_cents from items'), { code: '42703' })
+    }
+    for (const role of ['admin', 'manager', 'accounting'] as const) {
+      for (const kind of ['personal', 'pin'] as const) {
+        await signIn(store, role, kind)
+        assert.equal(await priceRows(), 3, `${role} with ${kind}`)
+      }
+    }
+  }
+})
+
 test('the website cannot read stored PINs, passwords or sign-ins, or edit tables directly', async () => {
   await signIn(db.maple, 'admin')
   for (const sql of [
     'select pin_hash from members', 'select * from logins', 'select * from sessions',
     'select token_hash from devices', `update members set role = 'admin'`,
-    'update item_costs set cost_cents = 0', 'delete from items',
+    'update item_costs set cost_cents = 0', 'update item_prices set price_cents = 0', 'delete from items',
   ]) await assert.rejects(app.query(sql), refused, sql)
 })
 

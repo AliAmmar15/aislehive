@@ -18,7 +18,7 @@ export default async function Dashboard() {
           <thead>
             <tr>
               <th>Item</th>
-              <th>Price</th>
+              {session.role !== 'team_member' && <th>Price</th>}
               {session.canSeeCosts && <><th>Cost</th><th>Profit</th></>}
             </tr>
           </thead>
@@ -26,7 +26,7 @@ export default async function Dashboard() {
             {items.map((item) => (
               <tr key={item.id}>
                 <td>{item.name}</td>
-                <td>{dollars(item.priceCents)}</td>
+                {item.priceCents !== undefined && <td>{dollars(item.priceCents)}</td>}
                 {item.costCents !== undefined && item.profitCents !== undefined && (
                   <><td>{dollars(item.costCents)}</td><td>{dollars(item.profitCents)}</td></>
                 )}

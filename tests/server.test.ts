@@ -157,6 +157,26 @@ test('with their own login, office roles get costs and team members do not', asy
   assert.doesNotMatch((await member.request('/')).text, costWords)
 })
 
+test('team members receive no dollar amounts anywhere in the real app', async () => {
+  const prices = [449, 599, 149, 529, 489, 139]
+  for (const store of [db.maple, db.harbor]) {
+    for (const kind of ['personal', 'pin'] as const) {
+      const member = await signedIn(store, 'team_member', kind)
+      const { json } = await member.request('/api/items')
+      assert.equal(json.items.length, 3)
+      for (const item of json.items) assert.deepEqual(Object.keys(item).sort(), ['id', 'name'])
+      for (const url of ['/', '/deliveries', '/inventory', '/api/items', '/api/me']) {
+        const { status, text } = await member.request(url)
+        assert.equal(status, 200, url)
+        assert.doesNotMatch(text, /\$\d+\.\d\d|priceCents|costCents|profitCents|>Price</, `${kind} on ${url}`)
+        for (const cents of prices) assert.ok(!text.includes((cents / 100).toFixed(2)), `${kind} on ${url}`)
+      }
+    }
+  }
+  const manager = await signedIn(db.maple, 'manager', 'pin')
+  assert.match((await manager.request('/')).text, /\$4\.49/)
+})
+
 test('with a PIN on a shared device, nobody gets costs, not even a manager or admin', async () => {
   for (const role of ['admin', 'manager', 'accounting', 'team_member'] as const) {
     const browser = await signedIn(db.maple, role, 'pin')

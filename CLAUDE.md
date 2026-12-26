@@ -4,6 +4,8 @@ AisleHive is an AI manager for independent grocery stores. It is a phone-first w
 
 Read `docs/plan.md` before starting work. It is the source of truth for scope, screens, roles and build order.
 
+Read `docs/design.md` before changing or adding any screen. It sets the approved look, who sees which amounts, and the rules for loading, empty, error and offline states.
+
 ## Working with the owner
 
 - Explain things in plain language and show each piece working before moving on.

@@ -125,7 +125,9 @@ export async function addMadeUpStores(owner: pg.Client) {
     for (const [name, price, cost] of store.items) {
       await owner.query(
         `with item as (
-           insert into items (store_id, name, price_cents) values ($1, $2, $3) returning id, store_id
+           insert into items (store_id, name) values ($1, $2) returning id, store_id
+         ), price as (
+           insert into item_prices (item_id, store_id, price_cents) select id, store_id, $3 from item
          ) insert into item_costs (item_id, store_id, cost_cents) select id, store_id, $4 from item`,
         [storeId, name, price, cost],
       )
