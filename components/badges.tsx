@@ -1,9 +1,10 @@
-import { Check, Clock, PencilLine, Send, Sparkles, Tag, TriangleAlert } from 'lucide-react'
+import { Check, ClipboardList, Clock, Lightbulb, PencilLine, Send, Tag, TriangleAlert } from 'lucide-react'
 
 const kinds = {
   approval: [TriangleAlert, 'Needs approval'],
   review: [Tag, 'Price review'],
-  suggested: [Sparkles, 'Suggested'],
+  suggested: [Lightbulb, 'Suggested'],
+  count: [ClipboardList, 'Count first'],
   draft: [PencilLine, 'Draft'],
   sent: [Send, 'Sent'],
   promised: [Clock, 'Promised'],

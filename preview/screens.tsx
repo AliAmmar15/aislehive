@@ -95,7 +95,7 @@ export function Dashboard({ viewer }: { viewer: Viewer }) {
   for (const item of stockItems.filter((i) => i.recountAskedOf === viewer.firstName)) {
     cards.push(
       <section key={item.id} className="panel suggested">
-        <Badge kind="suggested" label="Asked of you" />
+        <Badge kind="count" label="Asked of you" />
         <h2>Please recount <Proof viewer={viewer} record={`stock-${item.id}`}>{item.name}</Proof>.</h2>
         <SampleButtons buttons={[{ label: 'Start recount' }]} />
       </section>,
@@ -305,7 +305,7 @@ export function Inventory({ viewer, show }: { viewer: Viewer; show?: string }) {
       </nav>
       {urgent && now && (
         <section className="panel suggested">
-          <Badge kind="suggested" label="Count first" />
+          <Badge kind="count" />
           <h2>{urgent.name}</h2>
           <p><Proof viewer={viewer} record={`stock-${urgent.id}`}>About {plural(now.units, urgent.unit)}</Proof> May run out {now.runsOut}.</p>
           <p className="meta"><Confidence level={now.confidence} /> · {counted(urgent)}</p>

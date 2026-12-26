@@ -95,8 +95,8 @@ main { display: grid; gap: 20px; }
 .badge { display: inline-flex; align-items: center; gap: 6px; border-radius: 10px; padding: 4px 10px; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .badge.approval { display: inline-flex; border: 0; border-radius: 999px; background: #4a2f22; color: #ffc49b; }
 .badge.review { border-radius: 999px; background: var(--amber-badge); color: var(--amber-ink); }
-.badge.suggested { border-radius: 999px; background: var(--teal); color: var(--on-teal); }
-.badge:is(.approval, .review, .suggested), .answer-kind { text-transform: uppercase; letter-spacing: .03em; font-size: 12px; }
+.badge:is(.suggested, .count) { border-radius: 999px; background: var(--teal); color: var(--on-teal); }
+.badge:is(.approval, .review, .suggested, .count), .answer-kind { text-transform: uppercase; letter-spacing: .03em; font-size: 12px; }
 .badge.draft { background: var(--grey-badge); color: var(--grey-ink); }
 .badge.sent { background: var(--blue-badge); color: var(--blue-ink); }
 .badge.promised { background: var(--violet-badge); color: var(--violet-ink); }
