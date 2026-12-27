@@ -125,7 +125,7 @@ function App({ viewOnly }: { viewOnly: boolean }) {
       worker.active?.postMessage({ keep: loaded })
       if (viewOnly) return
       return fetch('/deliveries').then(async (page) => {
-        if (page.ok && !page.redirected) await (await caches.open('aislehive-files-1')).put('/deliveries', page)
+        if (page.ok && !page.redirected && page.headers.has('x-aislehive')) await (await caches.open('aislehive-files-1')).put('/deliveries', page)
       })
     }).catch(() => {})
   }, [viewOnly])

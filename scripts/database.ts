@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import EmbeddedPostgres from 'embedded-postgres'
@@ -23,6 +23,18 @@ export const newSecrets = (): LocalSecrets => ({
   photoKeys: [newPhotoKey()],
 })
 
+/**
+ * A codespace stops without warning and leaves the database's lock file behind. After a restart its
+ * process number can belong to something else, and the database would refuse to start.
+ */
+function clearOldLock(dir: string) {
+  const lock = path.join(dir, 'postmaster.pid')
+  if (process.platform !== 'linux' || !existsSync(lock)) return
+  const pid = readFileSync(lock, 'utf8').split('\n')[0]
+  const running = existsSync(`/proc/${pid}/cmdline`) ? readFileSync(`/proc/${pid}/cmdline`, 'utf8') : ''
+  if (!running.includes('postgres')) rmSync(lock)
+}
+
 export async function startDatabase(dir: string, port: number, secrets: LocalSecrets) {
   const server = new EmbeddedPostgres({
     databaseDir: dir,
@@ -37,6 +49,7 @@ export async function startDatabase(dir: string, port: number, secrets: LocalSec
     onError: () => {},
   })
   if (!existsSync(path.join(dir, 'PG_VERSION'))) await server.initialise()
+  clearOldLock(dir)
   await server.start().catch(() => {
     throw new Error(`The database could not start. Is AisleHive already running, or port ${port} in use?`)
   })
