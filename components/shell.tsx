@@ -4,13 +4,14 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
-import { menuFor, type Role, roleNames, tabsFor } from '@/lib/roles'
+import { menuFor, pagesUnder, type Role, roleNames, tabsFor } from '@/lib/roles'
 import { SignOutButton } from './session-controls'
 
 const icons: Record<string, LucideIcon> = {
   '': House, deliveries: Truck, inventory: Archive, ask: MessageCircle, invoices: FileText,
   sales: Receipt, review: ClipboardCheck, products: Tag, reporting: ChartNoAxesColumn,
   team: Users, pos: Plug, settings: Settings, more: Ellipsis, 'invoices/credits': CreditCard,
+  'invoices/deliveries': Truck,
 }
 
 type Props = {
@@ -24,10 +25,12 @@ type Props = {
   action?: ReactNode
   linkTo?: (slug: string) => string
   dark?: boolean
+  /** One main action that takes the place of the bottom bar on phones. */
+  footer?: ReactNode
   children: ReactNode
 }
 
-export function Shell({ person, slug, title, subtitle, day, back, action, linkTo = (s) => `/${s}`, dark, children }: Props) {
+export function Shell({ person, slug, title, subtitle, day, back, action, linkTo = (s) => `/${s}`, dark, footer, children }: Props) {
   const { bar, more } = menuFor(person.role)
   const tabs = tabsFor(person.role)
   const section = slug.split('/')[0]
@@ -48,7 +51,9 @@ export function Shell({ person, slug, title, subtitle, day, back, action, linkTo
     tabs.filter((tab) => !!tab.adminTool === adminTool).map((tab) => (
       <li key={tab.slug}>
         {link(tab.slug, tab.name, slug === tab.slug)}
-        {tab.slug === 'invoices' && <div className="nested">{link('invoices/credits', 'Credits', slug === 'invoices/credits')}</div>}
+        {pagesUnder(tab.slug, person.role).map((page) => (
+          <div key={page.slug} className="nested">{link(page.slug, page.name, slug === page.slug)}</div>
+        ))}
       </li>
     ))
 
@@ -87,13 +92,16 @@ export function Shell({ person, slug, title, subtitle, day, back, action, linkTo
             {subtitle && <p>{subtitle}</p>}
           </div>
           {children}
+          {footer && <div className="footer-action">{footer}</div>}
         </main>
       </div>
 
-      <nav className="bar" aria-label="Main tabs">
-        {bar.map((tab) => link(tab.slug, tab.name, tab.slug === barSlug))}
-        {more.length > 0 && link('more', 'More', barSlug === 'more')}
-      </nav>
+      {!footer && (
+        <nav className="bar" aria-label="Main tabs">
+          {bar.map((tab) => link(tab.slug, tab.name, tab.slug === barSlug))}
+          {more.length > 0 && link('more', 'More', barSlug === 'more')}
+        </nav>
+      )}
     </div>
   )
 }

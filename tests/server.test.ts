@@ -1,71 +1,28 @@
 import assert from 'node:assert/strict'
-import { type ChildProcess, spawn } from 'node:child_process'
-import path from 'node:path'
 import { after, before, test } from 'node:test'
 import { hashToken } from '../lib/secrets.ts'
 import type { DemoPerson, Role } from '../scripts/database.ts'
-import { freePort, madeUpDatabase } from './setup.ts'
+import { DirectBrowser } from './direct-browser.ts'
+import { madeUpDatabase, startWeb } from './setup.ts'
 
 let db: Awaited<ReturnType<typeof madeUpDatabase>>
-let web: ChildProcess
+let web: Awaited<ReturnType<typeof startWeb>>
 let site: string
 
 before(async () => {
   db = await madeUpDatabase()
-  const port = await freePort()
-  site = `http://localhost:${port}`
-  web = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-H', 'localhost', '-p', String(port)], {
-    cwd: path.join(import.meta.dirname, '..'),
-    env: { ...process.env, DATABASE_URL: db.appUrl },
-    stdio: ['ignore', 'ignore', 'inherit'],
-  })
-  const deadline = Date.now() + 30_000
-  while (!(await fetch(`${site}/sign-in`).catch(() => null))?.ok) {
-    if (Date.now() > deadline || web.exitCode !== null) throw new Error('The web server did not start')
-    await new Promise((resolve) => setTimeout(resolve, 200))
-  }
+  web = await startWeb(db.appUrl)
+  site = web.site
 })
 after(async () => {
-  if (web && web.exitCode === null) {
-    const stopped = new Promise((resolve) => web.once('exit', resolve))
-    web.kill()
-    await stopped
-  }
+  await web?.stop()
   await db?.stop()
 })
 
-/** A browser with its own cookies, talking to the server directly instead of using the screens. */
-class Browser {
-  cookies = new Map<string, string>()
-
+class Browser extends DirectBrowser {
   constructor(sharedDeviceOf?: string) {
-    if (sharedDeviceOf) this.cookies.set('aislehive_device', db.deviceTokens[sharedDeviceOf])
+    super(site, sharedDeviceOf && db.deviceTokens[sharedDeviceOf])
   }
-
-  async request(url: string, method = 'GET', body?: object, headers: Record<string, string> = {}) {
-    const response = await fetch(site + url, {
-      method,
-      redirect: 'manual',
-      headers: {
-        Cookie: [...this.cookies].map(([name, value]) => `${name}=${value}`).join('; '),
-        ...(body && { 'Content-Type': 'application/json' }),
-        ...headers,
-      },
-      body: body && JSON.stringify(body),
-    })
-    for (const cookie of response.headers.getSetCookie()) {
-      const [, name, value] = cookie.match(/^([^=]+)=([^;]*)/)!
-      if (value) this.cookies.set(name, value)
-      else this.cookies.delete(name)
-    }
-    const text = await response.text()
-    const json = response.headers.get('content-type')?.includes('json') ? JSON.parse(text) : null
-    return { status: response.status, text, json, cookies: response.headers.getSetCookie() }
-  }
-
-  password = (p: DemoPerson, password = p.password) =>
-    this.request('/api/sign-in/password', 'POST', { email: p.email, password })
-  pin = (p: DemoPerson, pin = p.pin) => this.request('/api/sign-in/pin', 'POST', { memberId: p.id, pin })
 }
 
 async function signedIn(store: string, role: Role, kind: 'personal' | 'pin' = 'personal') {
@@ -116,7 +73,7 @@ test('the bottom bar, More and the laptop sidebar show the right tabs for each r
     accounting: {
       bar: ['', 'ask', 'invoices', 'sales', 'reporting'],
       more: [],
-      side: ['', 'ask', 'invoices', 'invoices/credits', 'sales', 'reporting'],
+      side: ['', 'ask', 'invoices', 'invoices/credits', 'invoices/deliveries', 'sales', 'reporting'],
     },
     team_member: { bar: ['', 'deliveries', 'inventory'], more: [], side: ['', 'deliveries', 'inventory'] },
   }

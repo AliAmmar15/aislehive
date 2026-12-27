@@ -49,5 +49,8 @@ TypeScript, Next.js and Postgres with row-level security. These are suggestions 
 - Sample screens are at http://localhost:3000/preview while the demo runs. They are switched off in the built app.
 - `npm test` builds the app and runs every test. Run one file with `node --test tests/database.test.ts`.
 - `npm run typecheck` checks types.
+- `npm run demo -- --built` runs the built app. Use it to try working without a signal.
+
+Deliveries are a history of events in `lib/deliveries.ts`, used by both the server and the browser. Never change or delete an event. Work reaches the server only through `/api/upload`, locked and with an upload pass.
 
 Database changes go in a new file in `db/migrations`. The app's database account can only read tables. Changes go through database functions that check the session.

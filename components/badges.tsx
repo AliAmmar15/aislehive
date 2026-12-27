@@ -9,6 +9,9 @@ const kinds = {
   sent: [Send, 'Sent'],
   promised: [Clock, 'Promised'],
   paid: [Check, 'Paid'],
+  open: [ClipboardList, 'Open'],
+  finished: [Check, 'Finished'],
+  problem: [TriangleAlert, 'Problem'],
 } as const
 
 export function Badge({ kind, label }: { kind: keyof typeof kinds; label?: string }) {

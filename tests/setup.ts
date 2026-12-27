@@ -1,4 +1,6 @@
+import { spawn } from 'node:child_process'
 import { chmod, mkdtemp, rm } from 'node:fs/promises'
+import { createServer as createWebServer, request as ask } from 'node:http'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -13,11 +15,60 @@ export async function freePort() {
   return port
 }
 
+/** Runs the built app against a test database. */
+export async function startWeb(appUrl: string, port?: number) {
+  const at = port ?? await freePort()
+  const site = `http://localhost:${at}`
+  const web = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-H', 'localhost', '-p', String(at)], {
+    cwd: path.join(import.meta.dirname, '..'),
+    env: { ...process.env, DATABASE_URL: appUrl },
+    stdio: ['ignore', 'ignore', 'inherit'],
+  })
+  const deadline = Date.now() + 90_000
+  while (!(await fetch(`${site}/sign-in`).catch(() => null))?.ok) {
+    if (Date.now() > deadline || web.exitCode !== null) throw new Error('The web server did not start')
+    await new Promise((resolve) => setTimeout(resolve, 200))
+  }
+  return {
+    site,
+    async stop() {
+      if (web.exitCode !== null) return
+      const stopped = new Promise((resolve) => web.once('exit', resolve))
+      web.kill()
+      await stopped
+    },
+  }
+}
+
+/** Stands between a browser and the app, to lose the internet while the browser still thinks it's online. */
+export async function startWeakLink(site: string) {
+  const link = { down: false, pagesToLose: 0, pagesLost: 0, site: '', stop: async () => {} }
+  const server = createWebServer((from, to) => {
+    const page = !!from.headers.accept?.startsWith('text/html')
+    if (link.down || (page && link.pagesToLose > 0)) {
+      if (!link.down) { link.pagesToLose--; link.pagesLost++ }
+      return from.socket.destroy()
+    }
+    const passed = ask(site + from.url, { method: from.method, headers: from.headers }, (answer) => {
+      to.writeHead(answer.statusCode!, answer.rawHeaders)
+      answer.pipe(to)
+    })
+    passed.on('error', () => to.destroy())
+    from.pipe(passed)
+  })
+  const port = await freePort()
+  await new Promise<void>((resolve) => server.listen(port, 'localhost', resolve))
+  link.site = `http://localhost:${port}`
+  link.stop = async () => { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)) }
+  return link
+}
+
 export async function madeUpDatabase() {
   const folder = await mkdtemp(path.join(tmpdir(), 'aislehive-test-'))
   await chmod(folder, 0o755)
   const secrets = newSecrets()
   process.env.PIN_PEPPER = secrets.pinPepper
+  process.env.PHOTO_KEYS = JSON.stringify(secrets.photoKeys)
   const database = await startDatabase(path.join(folder, 'database'), await freePort(), secrets)
   const owner = new pg.Client(database.ownerUrl)
   await owner.connect()

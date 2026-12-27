@@ -17,7 +17,17 @@ Open <http://localhost:3000>. The terminal lists made-up people you can sign in 
 
 **To try PIN sign-in:** sign in as an admin, open More, then Settings, and choose "Make this a shared device". The browser then shows names and a PIN pad. "Use my own login" switches back to email and password.
 
+**To try losing the signal:** run `npm run demo -- --built`, open Deliveries once, then switch the network off in the browser's developer tools (Network, then Offline).
+
+Phones only allow the camera and offline saving on a secure `https` address, so trying it on a real phone needs the app hosted somewhere private first.
+
 Press Ctrl+C to stop. To start over with fresh made-up stores, stop the app and delete the `.local` folder.
+
+## The photo key
+
+Devices lock photos before saving them, and only the server's private key opens them. The server reads its keys from the `PHOTO_KEYS` setting, never from the repo or the database. The demo keeps them in `.local/secrets.json`.
+
+To change the key, put a new one first in the list and **keep the old ones after it**. Saved photos and work still waiting on a device need the old keys. Losing a key loses the photos locked with it, so keep a private backup. In the demo, `npm run demo -- --new-photo-key` does this for you.
 
 ## Check it
 
@@ -25,4 +35,4 @@ Press Ctrl+C to stop. To start over with fresh made-up stores, stop the app and 
 npm test
 ```
 
-This builds the app and tests it against a temporary database that is deleted afterwards.
+This builds the app and tests it against a temporary database that is deleted afterwards. The screen tests use Chrome with a pretend camera pointed at the made-up invoice in `samples/`. They are skipped if Chrome isn't installed.

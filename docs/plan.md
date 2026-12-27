@@ -139,14 +139,16 @@ The MVP needs four of these: admin, manager, accounting and team member. Team le
 1. A bread truck arrives. They tap their name, enter a PIN and photograph the invoice.
 2. The app lists the lines to count. Two trays are missing, so they tap Short and take a photo.
 3. The app tells them to have the driver note it before leaving.
-4. Later, they do a 10-item count and log two broken jars as waste.
+4. After finishing, they open a case and find crushed loaves. They report it with a note and, if they can, a photo. The numbers stay the same.
+5. Later, they do a 10-item count and log two broken jars as waste.
 
 **Manager**
 
 1. The shortage alert arrives while the driver is still there, so they can step in.
 2. They open Review, confirm one unclear invoice line and approve four new shelf prices.
 3. They enter those prices in the register. In stage 2, the app sends them.
-4. Before leaving, they see which deliveries were not checked.
+4. They accept or dismiss a problem a team member found after a delivery was finished. If a count was wrong, they correct it themselves.
+5. Before leaving, they see which deliveries were not checked.
 
 **Owner (admin)**
 
@@ -179,7 +181,7 @@ Three parts are built in depth: **Deliveries, Inventory and the AI manager**. Th
 | --- | --- | --- | --- |
 | Dashboard | Everyone, by role | Three to seven cards, most important first. Each shows the reason and has Approve, Edit and Dismiss. | Deep |
 | Ask | Admin, manager, accounting | Chat with the AI manager about the store’s own data. | Deep |
-| Deliveries | Team member, manager | Photograph the invoice, count lines, mark problems, add expiration dates. | Deep |
+| Deliveries | Team member, manager | Photograph the invoice, count lines, mark problems, add expiration dates. After finishing, only an admin or manager corrects billed or received numbers. Team members report what they find later, and a manager accepts or dismisses it. | Deep |
 | Inventory | Team member, manager | Quick counts, stock estimates, low stock, and a waste button with a reason. | Deep |
 | Review | Manager | Fix unclear invoice lines, match items, confirm case sizes, approve new prices. | Deep |
 | Invoices and credits | Admin, manager, accounting | Bills, claims with photo proof, and each claim’s status through to paid. | Medium |

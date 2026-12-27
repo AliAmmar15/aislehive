@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>No signal · AisleHive</title>
+<style>
+  body { margin: 0; background: #f4f7f5; color: #0f2922; font: 500 16px/1.5 Inter, system-ui, sans-serif; }
+  main { max-width: 420px; margin: 0 auto; padding: 40px 20px; display: grid; gap: 16px; }
+  h1 { font-size: 28px; line-height: 1.25; margin: 0; } p { margin: 0; }
+  .banner { background: #f4a261; border-radius: 16px; padding: 14px 16px; font-weight: 600; }
+  button { font: inherit; font-weight: 600; min-height: 48px; border: 0; border-radius: 999px; background: #0f2922; color: #fff; }
+</style>
+<main>
+  <h1>No signal</h1>
+  <p id="waiting" class="banner" hidden></p>
+  <p>This page needs a signal, and so does signing in. It will open by itself when the signal is back.</p>
+  <button onclick="again()">Try again</button>
+</main>
+<script>
+  // The browser's "online" event isn't enough: it never comes when the Wi-Fi works but the internet
+  // doesn't. So ask the server every few seconds. If the reload fails, this page opens and starts over.
+  let timer, asking = false
+  async function ask() {
+    clearTimeout(timer)
+    if (asking) return
+    asking = true
+    const alive = await fetch('/api/alive', { cache: 'no-store', signal: AbortSignal.timeout(5000) })
+      .then(async (r) => r.ok && (await r.json()).alive === true).catch(() => false)
+    asking = false
+    if (alive) again()
+    timer = setTimeout(ask, 3000)
+  }
+  const again = () => (location.pathname === '/offline.html' ? location.replace('/') : location.reload())
+  addEventListener('online', ask)
+  ask()
+  const request = indexedDB.open('aislehive')
+  request.onupgradeneeded = () => request.transaction.abort()
+  request.onsuccess = () => {
+    const all = request.result.transaction('outbox').objectStore('outbox').getAll()
+    all.onsuccess = () => {
+      request.result.close()
+      const count = new Set(all.result.map((w) => w.deliveryId)).size
+      if (!count) return
+      const line = document.getElementById('waiting')
+      line.textContent = `${count} ${count === 1 ? 'delivery is' : 'deliveries are'} saved on this device and waiting to upload.`
+      line.hidden = false
+    }
+  }
+</script>
+</html>

@@ -55,7 +55,7 @@ Use color to show what needs attention, never as decoration. Use real grocery wo
 | PIN keys and the name buttons on shared device sign-in | 16px corners |
 | Any button or link that is a main target | At least 48px tall |
 | PIN keys | 64px tall |
-| Plus and minus buttons when counting a delivery (not built yet) | At least 56px |
+| Plus and minus buttons when counting a delivery | At least 56px |
 
 - Buttons fill the width on phones. On laptops they fit their text, at least 160px wide. There are two exceptions:
   - Buttons inside Team and Settings rows, such as Set new PIN and Remove, stay small on every screen.
@@ -91,6 +91,11 @@ Use Lucide line icons. A lightbulb means suggested and a clipboard means count. 
 | Sent | Blue | Paper plane |
 | Promised | Violet | Clock |
 | Paid | Green | Check |
+| Delivery open | Grey | Clipboard |
+| Delivery finished | Green | Check |
+| Short, Damaged, Wrong item, Extra | Amber | Warning triangle |
+| Found after finishing | Amber | Warning triangle |
+| Driver's answer missing, shown to managers only | Amber | Warning triangle |
 
 - Claim badges look the same on every screen. Claims sit on white rows, not colored cards.
 - Stock confidence uses signal bars and the words Low, Medium or High.
@@ -137,7 +142,9 @@ The server decides this. Hiding something on screen is not enough.
 - **Stock:** shown only for counted items. A delivered quantity is not stock.
 - **Ask:** the person's question in a dark bubble, the answer in a card with its sources.
 
-## Rules for later: not built yet
+## Loading, empty, error and offline
+
+Built in Deliveries. Follow the same rules when each new screen is built.
 
 | State | What it should do |
 | --- | --- |

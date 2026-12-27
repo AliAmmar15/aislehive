@@ -1,9 +1,13 @@
 'use client'
 import { type FormEvent, useState } from 'react'
+import { save } from '@/lib/device/person'
 import { send } from '@/lib/send'
 
 // A full page load, so nothing from an earlier sign-in stays in the browser's memory.
-const openApp = () => window.location.replace('/')
+const openApp = () => {
+  save('active', Date.now())
+  window.location.replace('/')
+}
 
 export function PasswordForm() {
   const [error, setError] = useState<string | null>(null)

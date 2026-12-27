@@ -4,16 +4,23 @@ import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import EmbeddedPostgres from 'embedded-postgres'
 import pg from 'pg'
+import { newPhotoKey, type PhotoKey } from '../lib/photo-keys.ts'
 import { hashPassword, hashPin, hashToken, newToken, randomPin } from '../lib/secrets.ts'
 
 const root = path.join(import.meta.dirname, '..')
 
-export type LocalSecrets = { ownerPassword: string; appPassword: string; pinPepper: string }
+export type LocalSecrets = {
+  ownerPassword: string
+  appPassword: string
+  pinPepper: string
+  photoKeys: PhotoKey[]
+}
 
 export const newSecrets = (): LocalSecrets => ({
   ownerPassword: randomBytes(24).toString('hex'),
   appPassword: randomBytes(24).toString('hex'),
   pinPepper: randomBytes(32).toString('hex'),
+  photoKeys: [newPhotoKey()],
 })
 
 export async function startDatabase(dir: string, port: number, secrets: LocalSecrets) {

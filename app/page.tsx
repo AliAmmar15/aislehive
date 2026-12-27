@@ -1,5 +1,7 @@
 import { redirect } from 'next/navigation'
+import { DeliveryAlerts } from '@/components/deliveries/alerts'
 import { SignedInShell } from '@/components/signed-in-shell'
+import { deliveryAlerts } from '@/lib/delivery-records'
 import { listItems } from '@/lib/items'
 import { dollars } from '@/lib/money'
 import { getSession } from '@/lib/session'
@@ -7,10 +9,11 @@ import { getSession } from '@/lib/session'
 export default async function Dashboard() {
   const session = await getSession()
   if (!session) redirect('/sign-in')
-  const items = await listItems(session)
+  const [items, alerts] = await Promise.all([listItems(session), deliveryAlerts(session)])
 
   return (
     <SignedInShell session={session} title="Dashboard" slug="">
+      <DeliveryAlerts alerts={alerts} link />
       <p className="note">The daily briefing will go here. For now, this shows made-up items.</p>
       <section className="card">
         <h2>Sample items</h2>

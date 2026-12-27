@@ -5,6 +5,7 @@ export async function send(path: string, body: object = {}, method = 'POST') {
       method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15_000),
     })
     if (response.ok) return null
     const { message } = await response.json().catch(() => ({ message: null }))
