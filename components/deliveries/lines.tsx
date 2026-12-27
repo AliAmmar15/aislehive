@@ -1,6 +1,6 @@
 'use client'
 import { type FormEvent, useRef, useState } from 'react'
-import { amount, mentionsMoney, NO_MONEY, type Line, type Unit } from '@/lib/deliveries'
+import { amount, moneyInName, NO_MONEY, type Line, type Unit } from '@/lib/deliveries'
 import type { Frame, Shown, Tools } from './app'
 import { Back, Counting, Steps } from './parts'
 
@@ -28,7 +28,7 @@ export function LinesStep({ tools, frame, shown }: { tools: Tools; frame: Frame;
     const name = field('item').value.trim()
     const billed = Number(field('billed').value)
     if (!name) { setError('Type the item’s name.'); return field('item').focus() }
-    if (mentionsMoney(name)) return setError(NO_MONEY)
+    if (moneyInName(name)) return setError(NO_MONEY)
     if (!/^\d{1,4}$/.test(field('billed').value.trim())) { setError('Type how many were billed, as a whole number.'); return field('billed').focus() }
     try {
       await tools.add(id, { kind: 'line', data: { lineId: editing?.id ?? crypto.randomUUID(), name, billed, unit } })

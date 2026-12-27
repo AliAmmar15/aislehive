@@ -1,6 +1,6 @@
 'use client'
 import { type FormEvent, useState } from 'react'
-import { mentionsMoney, NO_MONEY } from '@/lib/deliveries'
+import { moneyInName, NO_MONEY } from '@/lib/deliveries'
 import type { Frame, Tools } from './app'
 import { Back } from './parts'
 
@@ -24,7 +24,7 @@ export function Start({ tools, frame, vendors }: { tools: Tools; frame: Frame; v
     event.preventDefault()
     const name = String(new FormData(event.currentTarget).get('vendor')).trim()
     if (!name) return setError('Type the vendor’s name.')
-    if (mentionsMoney(name)) return setError(NO_MONEY)
+    if (moneyInName(name)) return setError(NO_MONEY)
     const known = vendors.find((v) => v.name.toLowerCase() === name.toLowerCase())
     begin(known?.id ?? crypto.randomUUID(), known?.name ?? name)
   }

@@ -2,7 +2,7 @@
 import { Check, Minus, Plus, TriangleAlert } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { Badge } from '@/components/badges'
-import { amount, type Line, mentionsMoney, NO_MONEY, type Problem, problemNames, type ProblemType, type Unit, units } from '@/lib/deliveries'
+import { amount, type Line, moneyInName, moneyInNote, NO_MONEY, NO_MONEY_IN_NOTES, type Problem, problemNames, type ProblemType, type Unit, units } from '@/lib/deliveries'
 import { beforeLeaving } from '@/lib/device/leave'
 import type { Frame, Shown, Tools } from './app'
 import { Camera } from './camera'
@@ -170,7 +170,7 @@ function Marking({ line, tools, shown }: { line: Line; tools: Tools; shown: Show
     event.preventDefault()
     const values = new FormData(event.currentTarget)
     const note = String(values.get('note')).trim()
-    if (mentionsMoney(note)) return setMessage({ text: NO_MONEY, bad: true })
+    if (moneyInNote(note)) return setMessage({ text: NO_MONEY_IN_NOTES, bad: true })
     if (!counted && !howMany) return setMessage({ text: 'Say how many.', bad: true })
     await save({ note: note || null, expires: String(values.get('expires')) || null, photoId: picture })
   }
@@ -241,7 +241,7 @@ function ExtraItem({ tools, deliveryId, onDone }: { tools: Tools; deliveryId: st
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const name = String(new FormData(event.currentTarget).get('item')).trim()
-    if (!name || mentionsMoney(name)) return setError(name ? NO_MONEY : 'Type the item’s name.')
+    if (!name || moneyInName(name)) return setError(name ? NO_MONEY : 'Type the item’s name.')
     try {
       await tools.add(deliveryId, { kind: 'line', data: { lineId: crypto.randomUUID(), name, billed: 0, unit } })
       onDone()

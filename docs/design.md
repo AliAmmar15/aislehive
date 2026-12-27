@@ -94,6 +94,8 @@ Use Lucide line icons. A lightbulb means suggested and a clipboard means count. 
 | Delivery open | Grey | Clipboard |
 | Delivery finished | Green | Check |
 | Short, Damaged, Wrong item, Extra | Amber | Warning triangle |
+| Found after finishing | Amber | Warning triangle |
+| Driver's answer missing, shown to managers only | Amber | Warning triangle |
 
 - Claim badges look the same on every screen. Claims sit on white rows, not colored cards.
 - Stock confidence uses signal bars and the words Low, Medium or High.

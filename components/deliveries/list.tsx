@@ -1,8 +1,8 @@
 'use client'
 import { ChevronRight, Truck } from 'lucide-react'
 import { Badge } from '@/components/badges'
-import { ago, buildDelivery, type DeliveryEvent, problemLines } from '@/lib/deliveries'
-import type { DeliveryList, DeliveryRecord } from '@/lib/delivery-types'
+import { ago, buildDelivery, type DeliveryEvent, finishedSummary } from '@/lib/deliveries'
+import { type DeliveryList, type DeliveryRecord, isManager } from '@/lib/delivery-types'
 import type { Mine } from '@/lib/device/outbox'
 import { DeliveryAlerts } from './alerts'
 import type { Frame, Tools } from './app'
@@ -24,11 +24,9 @@ export function List({ tools, frame, list, mine, records, viewOnly }: Props) {
   })
   const open = here.filter((d) => !d.delivery.finishedAt)
   const finished = [
-    ...here.filter((d) => d.delivery.finishedAt).map(({ id, delivery, waiting }) => ({
-      id, waiting, vendor: delivery.vendor, finishedAt: delivery.finishedAt!, finishedBy: delivery.finishedBy!,
-      lines: delivery.lines.length, problems: problemLines(delivery).length, photoWanted: delivery.pages.some((p) => p.wanted),
-    })),
-    ...list.finished.filter((d) => !ids.has(d.id)).map((d) => ({ ...d, waiting: false })),
+    ...here.filter((d) => d.delivery.finishedAt).map(({ id, delivery, waiting }) => ({ id, waiting, ...finishedSummary(delivery) })),
+    // Something may be waiting for a delivery this device doesn't hold in full.
+    ...list.finished.filter((d) => !here.some((h) => h.id === d.id)).map((d) => ({ ...d, waiting: ids.has(d.id) })),
   ]
   const start = <button className="primary big" onClick={() => tools.go({ step: 'start' })}>Start a delivery</button>
 
@@ -93,6 +91,8 @@ export function List({ tools, frame, list, mine, records, viewOnly }: Props) {
                     <span>{some(d.lines, 'line')} · {d.finishedBy.split(' ')[0]}, {ago(d.finishedAt)}</span>
                     {d.waiting && <span>Not uploaded yet</span>}
                     {d.photoWanted && <span>New photo needed</span>}
+                    {d.driverMissing && isManager(tools.person) && <span>Driver’s answer missing</span>}
+                    {d.reports > 0 && <span>{some(d.reports, 'report')} waiting for a manager</span>}
                   </span>
                   {d.problems ? <Badge kind="problem" label={some(d.problems, 'problem')} /> : <Badge kind="finished" label="All here" />}
                 </button></li>

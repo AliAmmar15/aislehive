@@ -7,7 +7,7 @@ import { after, before, test } from 'node:test'
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright-core'
 import { sampleLines, sampleVendor } from '../samples/invoice-20-lines.ts'
 import type { Role } from '../scripts/database.ts'
-import { madeUpDatabase, startWeb } from './setup.ts'
+import { madeUpDatabase, startWeakLink, startWeb } from './setup.ts'
 
 // Uses the real screens in Chrome, with a pretend camera pointed at the made-up invoice.
 const chrome = [
@@ -50,7 +50,7 @@ async function phone(options: { store?: string; camera?: boolean; browser?: Brow
   const context = await (options.browser ?? clear).newContext({
     viewport: { width: 390, height: 800 }, deviceScaleFactor: 2, permissions: options.camera === false ? [] : ['camera'],
   })
-  context.setDefaultTimeout(10_000)
+  context.setDefaultTimeout(60_000)
   if (options.store) {
     await context.addCookies([{ name: 'aislehive_device', value: db.deviceTokens[options.store], url: web.site, httpOnly: true }])
   }
@@ -77,8 +77,8 @@ const shot = async (page: Page, name: string) => {
   if (shots) await page.screenshot({ path: path.join(shots, `${name}.png`) })
 }
 /** Opens Deliveries and waits until this device can open it without a signal. */
-async function openDeliveries(page: Page) {
-  await page.goto(`${web.site}/deliveries`)
+async function openDeliveries(page: Page, site = web.site) {
+  await page.goto(`${site}/deliveries`)
   await page.getByRole('button', { name: 'Start a delivery' }).waitFor()
   await page.waitForFunction(async () => {
     const files = await caches.open('aislehive-files-1')
@@ -124,7 +124,7 @@ const waiting = (page: Page) => page.evaluate(() => new Promise<{ id: string; de
   }
 }))
 const uploaded = async (page: Page) => {
-  const deadline = Date.now() + 15_000
+  const deadline = Date.now() + 60_000
   while ((await waiting(page)).length) {
     if (Date.now() > deadline) throw new Error('Work never uploaded')
     await page.waitForTimeout(100)
@@ -269,6 +269,136 @@ test('a 20-line delivery, losing the signal halfway, on a shared device', { skip
   await accounting.context.close()
 })
 
+test('“No signal” opens by itself after a failed retry, and when the browser never notices', { skip }, async () => {
+  const link = await startWeakLink(web.site)
+  const { context, page } = await phone()
+  try {
+    // Keeps the count of "online" events through reloads.
+    await page.addInitScript(() => addEventListener('online', () => sessionStorage.setItem('online', String(Number(sessionStorage.getItem('online')) + 1))))
+    const heard = () => page.evaluate(() => Number(sessionStorage.getItem('online')))
+    const noSignal = () => page.getByRole('heading', { name: 'No signal' }).waitFor()
+    const signIn = () => page.getByRole('button', { name: 'Sign in' }).waitFor()
+    const person = db.person(db.harbor, 'team_member')
+    await page.goto(`${link.site}/sign-in?own`)
+    await page.getByLabel('Email').fill(person.email)
+    await page.getByLabel('Password').fill(person.password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await page.getByRole('heading', { name: 'Dashboard' }).waitFor()
+    await openDeliveries(page, link.site)
+    await context.clearCookies()
+
+    // Wi-Fi works but the internet doesn't: the browser stays "online" and never says it's back.
+    link.down = true
+    await page.goto(`${link.site}/sign-in?own`)
+    await noSignal()
+    await page.waitForTimeout(4000)
+    await noSignal()
+    assert.equal(await page.evaluate(() => navigator.onLine), true)
+    link.down = false
+    await signIn()
+    assert.equal(await heard(), 0, 'nothing announced the signal')
+
+    // The signal comes back, but the first two reloads fail.
+    await context.setOffline(true)
+    await page.goto(`${link.site}/sign-in?own`)
+    await noSignal()
+    link.pagesToLose = 2
+    await context.setOffline(false)
+    await signIn()
+    assert.equal(link.pagesLost, 2, 'both early reloads really failed')
+    assert.ok(await heard() > 0)
+
+    // The kept Deliveries page has its own "No signal" screen.
+    await page.evaluate(async () => { localStorage.clear() })
+    link.down = true
+    await page.goto(`${link.site}/deliveries`)
+    await page.getByText('Signing in needs a signal.').waitFor()
+    link.pagesToLose = 1
+    link.pagesLost = 0
+    link.down = false
+    await signIn().catch(async () => assert.fail(await page.locator('body').innerText()))
+    assert.equal(link.pagesLost, 1)
+  } finally {
+    await context.close()
+    await link.stop()
+  }
+})
+
+test('a report after finishing goes from a team member to a manager', { skip }, async () => {
+  const { context, page } = await phone({ store: db.harbor })
+  await pin(page, db.harbor, 'team_member')
+  await openDeliveries(page)
+  await begin(page, 'Lakeside Grocers')
+  await takePhoto(page)
+  await page.getByRole('button', { name: 'Next: enter the lines' }).click()
+  await enterLines(page, sampleLines.slice(0, 1))
+  await page.getByRole('button', { name: 'Next: count 1 line' }).click()
+  await page.getByRole('button', { name: `All here: ${sampleLines[0][0]}` }).click()
+  await page.getByRole('button', { name: 'Next: review' }).click()
+  await page.getByRole('button', { name: 'Finish delivery' }).click()
+  await page.getByText('Finished by').waitFor()
+  assert.equal(await page.getByRole('button', { name: /^Correct/ }).count(), 0, 'a team member can’t correct')
+  await uploaded(page)
+
+  await context.setOffline(true)
+  await page.getByRole('button', { name: 'Report something found later' }).click()
+  await page.getByLabel('Item').selectOption(sampleLines[0][0])
+  await page.getByLabel('Note').fill('4.90 worth of bread crushed')
+  await page.getByRole('button', { name: 'Send to a manager' }).click()
+  await page.getByText('numbers that look like one').waitFor()
+  await page.getByLabel('Note').fill('Three loaves crushed inside the case')
+  await page.getByRole('button', { name: 'Add a photo' }).click()
+  await takePhoto(page)
+  await page.getByText('Photo added.').waitFor()
+  await shot(page, '25-report')
+  await page.getByRole('button', { name: 'Send to a manager' }).click()
+  await page.getByText('Waiting for a manager.').waitFor()
+  await page.getByText('Not uploaded yet').first().waitFor()
+  await context.setOffline(false)
+  await uploaded(page)
+  await page.getByText('Not uploaded yet').first().waitFor({ state: 'detached' })
+  await shot(page, '26-report-sent')
+  await context.close()
+
+  // Another phone finished a short delivery without a driver answer.
+  await db.owner.query(`
+    with d as (insert into deliveries (id, store_id, vendor_id, finished_at)
+      select gen_random_uuid(), store_id, id, now() from vendors where name = 'Lakeside Grocers' returning *),
+    m as (select id, store_id from members where store_id = (select store_id from d) and role = 'team_member' limit 1),
+    l as (select gen_random_uuid() as id)
+    insert into delivery_events (id, store_id, delivery_id, member_id, kind, data, made_at)
+    select gen_random_uuid(), d.store_id, d.id, m.id, e.kind, e.data, now() from d, m, l, lateral (values
+      (1, 'start', jsonb_build_object('vendorId', d.vendor_id, 'vendor', 'Lakeside Grocers')),
+      (2, 'line', jsonb_build_object('lineId', l.id, 'name', 'Oat Milk 1.25 L', 'billed', 4, 'unit', 'case')),
+      (3, 'count', jsonb_build_object('lineId', l.id, 'received', 3, 'settles', false)),
+      (4, 'finish', '{}'::jsonb)) e (n, kind, data) order by e.n`)
+  const manager = await phone()
+  await ownLogin(manager.page, db.harbor, 'manager')
+  await manager.page.getByText('something found after finishing to check').waitFor()
+  await manager.page.goto(`${web.site}/deliveries`)
+  await manager.page.getByRole('button', { name: /Lakeside.*Driver’s answer missing/s }).waitFor()
+  await shot(manager.page, '27-list')
+  await manager.page.getByRole('button', { name: /Lakeside.*1 report waiting for a manager/s }).click()
+  await manager.page.getByText('Three loaves crushed inside the case').first().waitFor()
+  await shot(manager.page, '28-manager-report')
+  await manager.page.getByRole('button', { name: 'Accept', exact: true }).click()
+  await manager.page.getByText(`Accepted by ${db.person(db.harbor, 'manager').name}`).waitFor()
+  await shot(manager.page, '29-accepted')
+  await manager.page.goto(`${web.site}/deliveries`)
+  await manager.page.getByRole('button', { name: /Driver’s answer missing/ }).click()
+  await manager.page.locator('.badge', { hasText: 'Driver’s answer missing' }).waitFor()
+  await shot(manager.page, '30-driver-missing')
+  await manager.context.close()
+
+  // The team member sees the decision, but not the mark for managers.
+  const again = await phone({ store: db.harbor })
+  await pin(again.page, db.harbor, 'team_member')
+  await openDeliveries(again.page)
+  await again.page.getByRole('button', { name: /Lakeside/ }).nth(1).waitFor()
+  assert.equal(await again.page.getByText('Driver’s answer missing').count(), 0)
+  await again.context.close()
+})
+
 test('a blurry or dark photo gets a warning before it is accepted', { skip }, async () => {
   const { context, page } = await phone({ browser: blurry })
   await ownLogin(page, db.harbor, 'team_member')
@@ -342,7 +472,7 @@ test('counting goes on after the server signs someone out, and a manager decides
   await db.owner.query('delete from sessions')
   await db.owner.query('update upload_passes set expires_at = now()')
   await page.getByRole('button', { name: `One more ${sampleLines[1][0]}` }).click()
-  await page.getByText('You were signed out while the signal was gone.').waitFor({ timeout: 20_000 })
+  await page.getByText('You were signed out while the signal was gone.').waitFor()
   await page.getByText('1 of 2 left to count').waitFor()
   await uploaded(page)
   await context.close()

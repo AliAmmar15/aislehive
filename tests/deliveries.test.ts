@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { after, before, test } from 'node:test'
 import pg from 'pg'
-import { buildDelivery, type Delivery, type DeliveryEvent } from '../lib/deliveries.ts'
+import { buildDelivery, type Delivery, type DeliveryEvent, moneyInName, moneyInNote } from '../lib/deliveries.ts'
 import type { DeliveryRecord } from '../lib/delivery-types.ts'
 import { newPhotoKey } from '../lib/photo-keys.ts'
 import { hashToken } from '../lib/secrets.ts'
@@ -286,13 +286,119 @@ test('after finishing, corrections add to the history and late counts change not
   await device.add(id, { kind: 'count', data: { lineId, received: 9, settles: false } })
   await device.add(id, { kind: 'finish', data: {} })
   await device.add(id, { kind: 'count', data: { lineId, received: 3, settles: false } })
-  await device.add(id, { kind: 'correction', data: { lineId, billed: null, received: 10, reason: 'Found one more behind the door' } })
+  const manager = await receiver(db.maple, 'manager')
+  await manager.add(id, { kind: 'correction', data: { lineId, billed: null, received: 10, reason: 'Found one more behind the door' } })
   const { delivery, record } = await read(device.browser, id)
   assert.equal(delivery.lines[0].received, 10)
   assert.deepEqual(delivery.lines[0].before, { billed: 12, received: 9 })
   assert.equal(record.events.filter((e: DeliveryEvent) => e.kind === 'count').length, 2)
   assert.match(delivery.history.map((h) => h.text).join('\n'), /Counted Country White Bread: 3 cases\. This came in after/)
   assert.match(delivery.history.at(-1)!.text, /received 9 to 10\. Found one more/)
+})
+
+test('only an admin or manager can correct a finished delivery, and the database refuses anyone else', async () => {
+  const device = await receiver()
+  const { id, lineId } = await startDelivery(device)
+  await device.add(id, { kind: 'count', data: { lineId, received: 12, settles: false } })
+  await device.add(id, { kind: 'finish', data: {} })
+  const fix = (received: number) => ({ kind: 'correction', data: { lineId, billed: null, received, reason: 'Counted again' } }) as const
+  for (const kind of ['personal', 'pin'] as const) {
+    assert.equal((await (await receiver(db.maple, 'team_member', kind)).add(id, fix(1))).status, 409, kind)
+  }
+  assert.equal((await (await receiver(db.harbor, 'admin')).add(id, fix(2))).status, 409, 'another store')
+  // Straight to the database, past the web server.
+  const app = new pg.Client(db.appUrl)
+  await app.connect()
+  const direct = async (from: Uploader) => (await app.query(
+    'select add_delivery_event($1, p.browser_hash, gen_random_uuid(), $2, $3, $4, now()) as outcome from (select $5::text as browser_hash) p',
+    [hashToken(from.pass), id, 'correction', JSON.stringify(fix(3).data), (await db.owner.query('select browser_hash from upload_passes where token_hash = $1', [hashToken(from.pass)])).rows[0].browser_hash],
+  )).rows[0].outcome
+  assert.equal(await direct(device), 'refused')
+  // An expired pass must not turn it into held work that someone could accept by mistake.
+  await db.owner.query('update upload_passes set expires_at = now() where token_hash = $1', [hashToken(device.pass)])
+  assert.equal(await direct(device), 'refused')
+  await assert.rejects(app.query(
+    `insert into delivery_events (id, store_id, delivery_id, member_id, kind, data, made_at)
+     select gen_random_uuid(), store_id, id, gen_random_uuid(), 'correction', '{}', now() from deliveries`), { code: '42501' })
+  await app.end()
+  assert.equal((await read(device.browser, id)).delivery.lines[0].received, 12)
+
+  let expected = 5
+  for (const role of ['admin', 'manager'] as const) {
+    for (const kind of ['personal', 'pin'] as const) {
+      const boss = await receiver(db.maple, role, kind)
+      assert.equal((await boss.add(id, fix(++expected))).status, 200, `${role} with ${kind}`)
+      assert.equal((await read(boss.browser, id)).delivery.lines[0].received, expected)
+    }
+  }
+})
+
+test('something found after finishing goes to a manager and never changes the numbers', async () => {
+  const device = await receiver()
+  const { id, lineId } = await startDelivery(device)
+  await device.add(id, { kind: 'count', data: { lineId, received: 12, settles: false } })
+  await device.add(id, { kind: 'finish', data: {} })
+  const manager = await signedIn(db.maple, 'manager')
+  const alerts = async () => (await manager.request('/api/deliveries')).json.alerts.reports
+  const before = await alerts()
+  const photo = photoEntry(id, jpeg())
+  const first = eventEntry(id, { kind: 'report', data: { lineId, note: 'Three loaves crushed inside the case', photoId: photo.id } })
+  const second = eventEntry(id, { kind: 'report', data: { lineId: null, note: 'The boxes smell of fuel', photoId: null } })
+  for (const entry of [first, photo, second, first]) assert.equal((await device.send(entry)).status, 200)
+  assert.equal(await alerts(), before + 1)
+
+  const seen = await read(device.browser, id)
+  assert.deepEqual(seen.delivery.reports.map((r) => [r.item, r.note, r.decision]), [
+    ['Country White Bread', 'Three loaves crushed inside the case', null], ['This delivery', 'The boxes smell of fuel', null],
+  ])
+  assert.equal((await device.browser.request(`/api/photos/${photo.id}`)).status, 404, 'its photo is locked like the others')
+  assert.equal((await manager.request(`/api/photos/${photo.id}`)).status, 200)
+
+  const decide = (browser: DirectBrowser, reportId: string, accept: boolean) =>
+    browser.request('/api/deliveries/report', 'POST', { deliveryId: id, reportId, accept })
+  for (const [store, role, kind] of [
+    [db.maple, 'team_member', 'personal'], [db.maple, 'team_member', 'pin'], [db.maple, 'manager', 'pin'],
+    [db.maple, 'accounting', 'personal'], [db.harbor, 'admin', 'personal'],
+  ] as const) assert.equal((await decide(await signedIn(store, role, kind), first.id, true)).status, 403, `${role} with ${kind}`)
+  assert.equal((await device.add(id, { kind: 'report_decided', data: { reportId: first.id, accepted: true } })).status, 409)
+  assert.equal(await new Uploader(await signedIn(db.maple, 'accounting')).getPass(), 403, 'accounting can’t report')
+
+  // Two managers answering at the same moment leave one decision.
+  const admin = await signedIn(db.maple, 'admin')
+  const both = await Promise.all([decide(manager, first.id, true), decide(admin, first.id, false)])
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 409])
+  assert.equal((await decide(admin, second.id, false)).status, 200)
+  assert.equal(await alerts(), before)
+  const { delivery } = await read(device.browser, id)
+  assert.equal(delivery.reports[0].decision?.accepted, both[0].status === 200)
+  assert.equal(delivery.reports[1].decision?.accepted, false)
+  assert.deepEqual([delivery.lines[0].billed, delivery.lines[0].received, delivery.lines[0].before, delivery.lines[0].problems], [12, 12, null, []])
+})
+
+test('a delivery finished with a problem but no driver answer is kept and marked', async () => {
+  const device = await receiver()
+  const finished = async (received: number) => {
+    const { id, lineId } = await startDelivery(device)
+    await device.add(id, { kind: 'count', data: { lineId, received, settles: false } })
+    assert.equal((await device.add(id, { kind: 'finish', data: {} })).status, 200)
+    return { id, lineId }
+  }
+  const { id } = await finished(10), { id: fine, lineId } = await finished(12)
+  const manager = await receiver(db.maple, 'manager')
+  // A problem that only appears through a later correction isn't something the driver could have answered.
+  await manager.add(fine, { kind: 'correction', data: { lineId, billed: null, received: 11, reason: 'Counted again' } })
+  const marked = async (which: string) => {
+    const { json } = await manager.browser.request('/api/deliveries')
+    const listed = json.finished.find((d: { id: string }) => d.id === which).driverMissing
+    assert.equal((await read(manager.browser, which)).delivery.driverMissing, listed)
+    return listed
+  }
+  assert.deepEqual([await marked(id), await marked(fine)], [true, false])
+  // The answer was given on another phone and arrives late.
+  await device.add(id, { kind: 'driver', data: { answer: 'refused' } })
+  assert.equal(await marked(id), false)
+  await device.add(id, { kind: 'driver', data: { answer: 'agreed' } })
+  assert.equal((await read(manager.browser, id)).delivery.driver, 'refused', 'a second late answer changes nothing')
 })
 
 test('two people’s different counts are both kept until someone says which is right', async () => {
@@ -342,6 +448,39 @@ test('no dollar amount can be written into a delivery, by the server or the data
        select gen_random_uuid(), store_id, delivery_id, member_id, 'line', '{"name":"$4"}', now() from delivery_events limit 1`,
     ), { code: '23514' },
   )
+})
+
+test('notes refuse anything like a price, names keep sizes, and the database agrees', async () => {
+  // [text, refused in a name, refused in a note]
+  const examples: [string, boolean, boolean][] = [
+    ['4.90', false, true], ['4,90', false, true], ['was 1,234.50 before', false, true], ['only .99', false, true],
+    ['4,90 EUR', true, true], ['EUR4.90', true, true], ['5 euros', true, true], ['50 cents', true, true], ['¥500', true, true], ['₹20', true, true],
+    ['５ ＤＯＬＬＡＲＳ', true, true], ['＄4', true, true], ['￡4', true, true], ['４．９０', false, true], ['４，９０', false, true], ['4\u200b.90', false, true],
+    ['Soda 1.25 L', false, true], ['Milk 0.5 gal', false, false], ['Bread 24 oz', false, false], ['Juice 1.5 L', false, false],
+    ['Euro Style Yogurt', false, false], ['Two trays missing, 12 left', false, false], ['1,234 bags', false, false],
+    ['Truck came 12.27.2026', false, false], ['Pounds of cheese', false, false], ['Cadbury 3 packs', false, false],
+  ]
+  const device = await receiver()
+  const { id, lineId } = await startDelivery(device)
+  for (const [text, inName, inNote] of examples) {
+    assert.deepEqual([moneyInName(text), moneyInNote(text)], [inName, inNote], `app: ${text}`)
+    const { rows } = await db.owner.query('select mentions_money($1, false) as name, mentions_money($1, true) as note', [text])
+    assert.deepEqual([rows[0].name, rows[0].note], [inName, inNote], `database: ${text}`)
+  }
+  assert.equal((await device.add(id, { kind: 'line', data: { lineId: randomUUID(), name: 'Soda 1.25 L', billed: 1, unit: 'case' } })).status, 200)
+  const manager = await signedIn(db.maple, 'manager')
+  for (const note of ['4.90', '4,90 EUR', '４．９０']) {
+    for (const event of [
+      { kind: 'problem', data: { lineId, type: 'damaged', quantity: 1, note, expires: null, photoId: null, removed: false } },
+      { kind: 'correction', data: { lineId, billed: 1, received: null, reason: note } },
+      { kind: 'report', data: { lineId, note, photoId: null } }, { kind: 'no_photo', data: { reason: note } },
+    ] as const) assert.equal((await device.add(id, event)).status, 400, `${event.kind}: ${note}`)
+    assert.equal((await manager.request('/api/deliveries/new-photo', 'POST', { deliveryId: id, photoId: randomUUID(), reason: note })).status, 400)
+    await assert.rejects(db.owner.query(
+      `insert into delivery_events (id, store_id, delivery_id, member_id, kind, data, made_at)
+       select gen_random_uuid(), store_id, delivery_id, member_id, 'report', jsonb_build_object('note', $1::text), now() from delivery_events limit 1`, [note]),
+    { code: '23514' })
+  }
 })
 
 test('10 idle minutes only for a PIN with an open delivery', async () => {

@@ -14,10 +14,25 @@
   <h1>No signal</h1>
   <p id="waiting" class="banner" hidden></p>
   <p>This page needs a signal, and so does signing in. It will open by itself when the signal is back.</p>
-  <button onclick="location.reload()">Try again</button>
+  <button onclick="again()">Try again</button>
 </main>
 <script>
-  addEventListener('online', () => location.reload())
+  // The browser's "online" event isn't enough: it never comes when the Wi-Fi works but the internet
+  // doesn't. So ask the server every few seconds. If the reload fails, this page opens and starts over.
+  let timer, asking = false
+  async function ask() {
+    clearTimeout(timer)
+    if (asking) return
+    asking = true
+    const alive = await fetch('/api/alive', { cache: 'no-store', signal: AbortSignal.timeout(5000) })
+      .then(async (r) => r.ok && (await r.json()).alive === true).catch(() => false)
+    asking = false
+    if (alive) again()
+    timer = setTimeout(ask, 3000)
+  }
+  const again = () => (location.pathname === '/offline.html' ? location.replace('/') : location.reload())
+  addEventListener('online', ask)
+  ask()
   const request = indexedDB.open('aislehive')
   request.onupgradeneeded = () => request.transaction.abort()
   request.onsuccess = () => {

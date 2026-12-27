@@ -33,9 +33,9 @@ ul, ol { list-style: none; padding: 0; }
 :focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
 .approval :focus-visible { outline-color: var(--mint); }
 
-button, .button, input { font: inherit; min-height: 48px; border-radius: 999px; border: 1px solid var(--line); padding: 0 20px; background: var(--card); color: var(--ink); }
-input { width: 100%; border-color: var(--control); border-radius: 16px; font-size: 16px; }
-input { text-overflow: ellipsis; }
+button, .button, input, select { font: inherit; min-height: 48px; border-radius: 999px; border: 1px solid var(--line); padding: 0 20px; background: var(--card); color: var(--ink); }
+input, select { width: 100%; border-color: var(--control); border-radius: 16px; font-size: 16px; }
+input, select { text-overflow: ellipsis; }
 input::placeholder { color: var(--soft); opacity: 1; }
 button, .button { font-weight: 600; cursor: pointer; }
 .button { display: inline-grid; place-items: center; text-decoration: none; }

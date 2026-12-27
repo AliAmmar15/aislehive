@@ -1,11 +1,12 @@
 import 'server-only'
 import type { PoolClient } from 'pg'
 import { asSession } from './db'
-import { buildDelivery, type DeliveryEvent, problemLines } from './deliveries'
+import { buildDelivery, type DeliveryEvent, finishedSummary } from './deliveries'
 import type { DeliveryList, DeliveryRecord } from './delivery-types'
 import { lockingKey } from './photo-keys'
 import type { Session } from './session'
 
+const ALERTS = 'select held, missing_photos as "missingPhotos", unfinished, reports from delivery_alerts()'
 const eventColumns = `
   e.id, e.delivery_id as "deliveryId", e.kind, e.data, m.name as by, e.member_id as "memberId",
   e.made_at as "madeAt", e.status = 'held' as held
@@ -64,9 +65,7 @@ export const listDeliveries = (session: Session): Promise<DeliveryList> =>
           order by created_at desc limit 40)`,
     )
     const all = await records(db, rows.map((r) => r.id))
-    const [alerts] = (await db.query(
-      'select held, missing_photos as "missingPhotos", unfinished from delivery_alerts()',
-    )).rows
+    const [alerts] = (await db.query(ALERTS)).rows
     const finished = []
     const held = []
     for (const record of all) {
@@ -79,11 +78,7 @@ export const listDeliveries = (session: Session): Promise<DeliveryList> =>
         })
       }
       if (!delivery || !rows.find((r) => r.id === record.id).finished_at) continue
-      finished.push({
-        id: record.id, vendor: delivery.vendor, finishedAt: delivery.finishedAt!, finishedBy: delivery.finishedBy!,
-        lines: delivery.lines.length, problems: problemLines(delivery).length,
-        photoWanted: delivery.pages.some((p) => p.wanted),
-      })
+      finished.push({ id: record.id, ...finishedSummary(delivery) })
     }
     const isOpen = new Set(rows.filter((r) => !r.finished_at).map((r) => r.id))
     return {
@@ -103,4 +98,4 @@ export const getDelivery = (session: Session, id: string): Promise<DeliveryRecor
 
 export const deliveryAlerts = (session: Session): Promise<DeliveryList['alerts']> =>
   asSession(session.tokenHash, async (db) =>
-    (await db.query('select held, missing_photos as "missingPhotos", unfinished from delivery_alerts()')).rows[0] ?? null)
+    (await db.query(ALERTS)).rows[0] ?? null)

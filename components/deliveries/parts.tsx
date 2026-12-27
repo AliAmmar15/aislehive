@@ -2,6 +2,7 @@
 import { ChevronLeft, Users } from 'lucide-react'
 import { useEffect } from 'react'
 import { WaitingNotice } from '@/components/device-work'
+import { reloadWhenBack } from '@/lib/device/signal'
 
 export function Back({ onClick, label = 'Back' }: { onClick: () => void; label?: string }) {
   return <button className="back" onClick={onClick}><span><ChevronLeft aria-hidden size={22} /></span>{label}</button>
@@ -54,11 +55,7 @@ export function Trouble({ kind, retry }: { kind: keyof typeof messages; retry: (
   )
 }
 export function NoSignal() {
-  useEffect(() => {
-    const again = () => window.location.reload()
-    window.addEventListener('online', again)
-    return () => window.removeEventListener('online', again)
-  }, [])
+  useEffect(reloadWhenBack, [])
   return (
     <main className="sign-in">
       <h1>No signal</h1>

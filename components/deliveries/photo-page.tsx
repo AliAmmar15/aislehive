@@ -1,6 +1,6 @@
 'use client'
 import { type FormEvent, useState } from 'react'
-import { mentionsMoney, NO_MONEY } from '@/lib/deliveries'
+import { moneyInNote, NO_MONEY_IN_NOTES } from '@/lib/deliveries'
 import { canManage } from '@/lib/delivery-types'
 import { send } from '@/lib/send'
 import type { Frame, Shown, Tools } from './app'
@@ -19,7 +19,7 @@ export function PhotoPage({ tools, frame, shown, photoId }: { tools: Tools; fram
     event.preventDefault()
     const reason = String(new FormData(event.currentTarget).get('reason')).trim()
     if (!reason) return setError('Say what is hard to read.')
-    if (mentionsMoney(reason)) return setError(NO_MONEY)
+    if (moneyInNote(reason)) return setError(NO_MONEY_IN_NOTES)
     const failed = await send('/api/deliveries/new-photo', { deliveryId: id, photoId, reason })
     setError(failed)
     if (failed) return

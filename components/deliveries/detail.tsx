@@ -2,13 +2,14 @@
 import { Check, ChevronRight, ImageIcon, Lock, TriangleAlert } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { Badge } from '@/components/badges'
-import { ago, buildDelivery, driverAnswers, mentionsMoney, NO_MONEY, problemLines, problemNames } from '@/lib/deliveries'
-import { canManage, canOpenPhotos, canReceive, type DeliveryRecord, type HeldWork } from '@/lib/delivery-types'
+import { ago, buildDelivery, driverAnswers, moneyInNote, NO_MONEY_IN_NOTES, problemLines, problemNames } from '@/lib/deliveries'
+import { canManage, canOpenPhotos, canReceive, type DeliveryRecord, type HeldWork, isManager } from '@/lib/delivery-types'
 import { send } from '@/lib/send'
 import type { Frame, Shown, Tools } from './app'
 import { Camera } from './camera'
 import { Back, Counting } from './parts'
 import { photoPlace } from './photos'
+import { Reports } from './reports'
 import { LinesTable } from './review'
 
 type Props = { tools: Tools; frame: Frame; id: string; shown: Shown | null; record: DeliveryRecord | null; viewOnly: boolean }
@@ -38,6 +39,7 @@ export function Detail({ tools, frame, id, shown, record, viewOnly }: Props) {
         <div className="badge-row">
           <Badge kind={finishedAt ? 'finished' : 'open'} />
           {problems.length > 0 && <Badge kind="problem" label={`${problems.length} ${problems.length === 1 ? 'problem' : 'problems'}`} />}
+          {delivery.driverMissing && isManager(person) && <Badge kind="problem" label="Driver’s answer missing" />}
         </div>
         <Counting names={record?.counting ?? []} />
         {heldCards}
@@ -57,8 +59,9 @@ export function Detail({ tools, frame, id, shown, record, viewOnly }: Props) {
         {delivery.driver && problems.length > 0 && (
           <p className="calm-line">{delivery.driver === 'agreed' ? <Check aria-hidden size={20} className="done" /> : <TriangleAlert aria-hidden size={20} />}{driverAnswers[delivery.driver]}</p>
         )}
+        {finishedAt && <Reports shown={shown} tools={tools} mayReport={mayWork} />}
         <Photos shown={shown} tools={tools} />
-        <LinesTable delivery={delivery} onCorrect={finishedAt && mayWork ? setCorrecting : undefined} />
+        <LinesTable delivery={delivery} onCorrect={finishedAt && mayWork && isManager(person) ? setCorrecting : undefined} />
         {finishedAt && <p className="note">These quantities aren’t added to stock yet.</p>}
         <section className="card">
           <h2>History</h2>
@@ -94,6 +97,7 @@ function Photos({ shown, tools }: { shown: Shown; tools: Tools }) {
       ...page.earlier.map((photoId) => ({ id: photoId, name: `Page ${i + 1}, earlier photo` })),
     ]),
     ...delivery.lines.flatMap((line) => line.problems.flatMap((p) => p.photoId ? [{ id: p.photoId, name: `${problemNames[p.type]}: ${line.name}` }] : [])),
+    ...delivery.reports.flatMap((r) => r.photoId ? [{ id: r.photoId, name: `Found later: ${r.item}` }] : []),
   ]
   return (
     <section className="card">
@@ -134,7 +138,7 @@ function Correct({ lineId, shown, tools, onDone }: { lineId: string; shown: Show
     if (!count.test(billed) || (received && !count.test(received))) return setError('Use whole numbers.')
     if (!received && line.received !== null) return setError('Type how many arrived.')
     if (!reason) return setError('Say why, in a few words.')
-    if (mentionsMoney(reason)) return setError(NO_MONEY)
+    if (moneyInNote(reason)) return setError(NO_MONEY_IN_NOTES)
     const newBilled = Number(billed) === line.billed ? null : Number(billed)
     const newReceived = received === '' || Number(received) === line.received ? null : Number(received)
     if (newBilled === null && newReceived === null) return setError('Nothing has changed.')

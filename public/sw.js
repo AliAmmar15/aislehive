@@ -3,7 +3,7 @@
 const FILES = 'aislehive-files-1'
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(FILES).then((files) => files.add('/offline.html')).then(() => self.skipWaiting()))
+  event.waitUntil(caches.open(FILES).then((files) => files.add(new Request('/offline.html', { cache: 'reload' }))).then(() => self.skipWaiting()))
 })
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
 

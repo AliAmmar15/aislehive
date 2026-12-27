@@ -1,4 +1,4 @@
-import type { DeliveryEvent } from './deliveries'
+import type { DeliveryEvent, finishedSummary } from './deliveries'
 import type { Role } from './roles'
 
 export type Person = {
@@ -18,15 +18,7 @@ export type DeliveryRecord = {
   counting: string[]
   held: HeldWork[]
 }
-export type FinishedDelivery = {
-  id: string
-  vendor: string
-  finishedAt: string
-  finishedBy: string
-  lines: number
-  problems: number
-  photoWanted: boolean
-}
+export type FinishedDelivery = { id: string } & ReturnType<typeof finishedSummary>
 export type LockingKey = { id: string; publicKey: string }
 export type DeliveryList = {
   person: Person
@@ -34,10 +26,11 @@ export type DeliveryList = {
   open: DeliveryRecord[]
   finished: FinishedDelivery[]
   held: { id: string; vendor: string; by: string[] }[]
-  alerts: { held: number; missingPhotos: number; unfinished: number } | null
+  alerts: { held: number; missingPhotos: number; unfinished: number; reports: number } | null
   lockingKey: LockingKey
 }
 /** Invoice and problem photos can show costs, so a PIN is never enough. */
 export const canOpenPhotos = (p: Person) => p.kind === 'personal' && p.role !== 'team_member'
-export const canManage = (p: Person) => p.kind === 'personal' && (p.role === 'admin' || p.role === 'manager')
+export const isManager = (p: Person) => p.role === 'admin' || p.role === 'manager'
+export const canManage = (p: Person) => p.kind === 'personal' && isManager(p)
 export const canReceive = (p: Person) => p.role !== 'accounting'
