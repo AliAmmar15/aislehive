@@ -11,10 +11,10 @@ export default async function SignIn({ searchParams }: PageProps<'/sign-in'>) {
 
   return (
     <main className="sign-in">
-      <p className="brand">AisleHive</p>
-      <h1>{device ? device.storeName : 'Sign in'}</h1>
+      <p className="brand"><span>{device ? device.storeName : 'AisleHive'}</span>{device && <span>Shared device</span>}</p>
       <DeviceWork signedOut />
       <WaitingNotice />
+      {ownLogin && <div className="heading"><h1>Sign in</h1><p>Use your own email and password.</p></div>}
       {ownLogin ? <PasswordForm /> : <PinPad people={device.people} />}
       {device && (
         <Link href={ownLogin ? '/sign-in' : '/sign-in?own'} prefetch={false}>

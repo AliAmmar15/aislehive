@@ -37,14 +37,14 @@ const get = async (screen: string, as: string, extra = '') => {
 }
 const records = [
   'record/claim-104', 'record/claim-103', 'record/claim-102', 'record/claim-98', 'record/invoice-4812', 'record/invoice-771',
-  'record/filed', 'record/price-changes', 'record/stock-milk', 'record/stock-yogurt', 'record/sales-milk',
+  'record/filed', 'record/sales-week', 'record/delivery-invoice-771', 'record/price-changes', 'record/stock-milk', 'record/stock-yogurt', 'record/sales-milk',
 ]
 const screens = ['dashboard', 'ask', 'invoices/credits', 'inventory', 'invoices', 'more', ...records]
 
 test('every screen agrees on $52.80 open and $42.00 recovered', async () => {
   const [home, credits, ask] = await Promise.all(['dashboard', 'invoices/credits', 'ask'].map((s) => get(s, 'admin')))
-  assert.match(home.text, /Open credits · \$52\.80/)
-  assert.match(home.text, /\$42\.00 recovered/)
+  assert.match(home.text, /Open credits \$52\.80/)
+  assert.match(home.text, /\$42\.00 recovered of \$94\.80 claimed/)
   assert.doesNotMatch(home.text, /Metro Dry Goods|Paid/)
   assert.match(credits.text, /\$52\.80 open/)
   assert.match(credits.text, /\$42\.00 recovered/)
@@ -68,6 +68,7 @@ test('with a PIN, no role receives costs, claim amounts or profit', async () => 
       const { html } = await get(screen, role)
       if (screen !== 'record/price-changes') assert.doesNotMatch(html, /\$\d+\.\d\d/, `${role} on ${screen}`)
       assert.doesNotMatch(html, /9\.80|52\.80|4\.90|3\.19|3\.38|CostCents|amountCents|Cost went up/, `${role} on ${screen}`)
+      assert.doesNotMatch(html, /4,280|428000|Sales today/, `${role} on ${screen}`)
     }
   }
   assert.match((await get('record/price-changes', 'manager')).text, /\$3\.19/)
@@ -85,12 +86,12 @@ test('team members see no dollar amounts and no credits, with a PIN or their own
 })
 
 test('approvals show only to people who can approve, and "all caught up" replaces the card', async () => {
-  for (const who of ['admin', 'manager']) assert.match((await get('dashboard', who)).main, /<section class="approval"/)
+  for (const who of ['admin', 'manager']) assert.match((await get('dashboard', who)).main, /<section class="approval /)
   const calm = await get('dashboard', 'admin', '&state=caught-up')
-  assert.doesNotMatch(calm.main, /<section class="approval"/)
-  assert.match(calm.text, /You’re all caught up/)
-  assert.doesNotMatch((await get('dashboard', 'accounting')).main, /<section class="approval"/)
-  assert.doesNotMatch((await get('invoices/credits', 'accounting')).main, /<section class="approval"/)
+  assert.doesNotMatch(calm.main, /<section class="approval /)
+  assert.match(calm.text, /All clear, Rosa\./)
+  assert.doesNotMatch((await get('dashboard', 'accounting')).main, /<section class="approval /)
+  assert.doesNotMatch((await get('invoices/credits', 'accounting')).main, /<section class="approval /)
   assert.doesNotMatch((await get('invoices/credits', 'manager-pin')).text, /Approve & send/)
 })
 
@@ -99,4 +100,44 @@ test('stock appears only for counted items, never from a delivery alone', async 
   assert.match(text, /Whole Milk, 1 gal About 14 gallons May run out Friday/)
   assert.match(text, /Country White Bread Not counted Count it once to see stock/)
   assert.doesNotMatch(text, /trays/)
+})
+
+test('a PIN or a team member gets no arrow, link or picture that leads to an invoice', async () => {
+  for (const who of ['admin-pin', 'manager-pin', 'accounting-pin', 'team_member', 'team_member-pin']) {
+    for (const screen of screens) {
+      const { html, status } = await get(screen, who)
+      // A "not found" page repeats its own address, so there the refusal itself is what counts.
+      if (screen.startsWith('record/invoice')) assert.equal(status, 404, `${who} on ${screen}`)
+      else assert.doesNotMatch(html, /record\/invoice-|Sample invoice|class="paper"/, `${who} on ${screen}`)
+    }
+    assert.equal((await get('record/sales-week', who)).status, 404, who)
+  }
+  assert.match((await get('dashboard', 'manager')).html, /record\/invoice-4812/)
+})
+
+test('every proof arrow has a name and opens a record this person may see', async () => {
+  for (const who of ['admin', 'accounting', 'admin-pin', 'manager-pin', 'accounting-pin', 'team_member']) {
+    for (const screen of ['dashboard', 'invoices/credits', 'inventory']) {
+      const { main } = await get(screen, who)
+      for (const [arrow] of main.matchAll(/<a[^>]*class="proof-arrow"[^>]*>/g)) {
+        assert.match(arrow, /aria-label="Open [^"]+"/)
+        const to = arrow.match(/href="\/preview\/([^?"]+)/)![1]
+        assert.equal((await get(to, who)).status, 200, `${who}: ${screen} to ${to}`)
+      }
+    }
+  }
+})
+
+test('the last bar of the sales chart is today, and the bars match the total', async () => {
+  const { main, text } = await get('dashboard', 'admin')
+  const bars = [...main.matchAll(/aria-label="([^"]+): \$([\d,]+)"/g)].map((m) => [m[1], m[2]])
+  assert.equal(bars.length, 7)
+  assert.deepEqual(bars.at(-1), ['Today', '4,280'])
+  assert.equal(bars.filter(([day]) => day === 'Today').length, 1)
+  assert.match(text, /Sales today \$4,280/)
+})
+
+test('loading never shows a number', async () => {
+  const { text } = await get('dashboard', 'admin', '&state=loading')
+  assert.doesNotMatch(text, /\d/)
 })

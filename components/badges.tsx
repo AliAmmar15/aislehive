@@ -1,4 +1,4 @@
-import { Check, ClipboardList, Clock, Lightbulb, PencilLine, Send, Tag, TriangleAlert } from 'lucide-react'
+import { Check, ClipboardList, Clock, CloudUpload, Lightbulb, PencilLine, Send, Tag, TriangleAlert } from 'lucide-react'
 
 const kinds = {
   approval: [TriangleAlert, 'Needs approval'],
@@ -12,6 +12,7 @@ const kinds = {
   open: [ClipboardList, 'Open'],
   finished: [Check, 'Finished'],
   problem: [TriangleAlert, 'Problem'],
+  waiting: [CloudUpload, 'Waiting to upload'],
 } as const
 
 export function Badge({ kind, label }: { kind: keyof typeof kinds; label?: string }) {

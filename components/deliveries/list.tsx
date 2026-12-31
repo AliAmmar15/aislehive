@@ -1,6 +1,7 @@
 'use client'
 import { ChevronRight, Truck } from 'lucide-react'
 import { Badge } from '@/components/badges'
+import { Meter } from '@/components/meter'
 import { ago, buildDelivery, type DeliveryEvent, finishedSummary } from '@/lib/deliveries'
 import { type DeliveryList, type DeliveryRecord, isManager } from '@/lib/delivery-types'
 import type { Mine } from '@/lib/device/outbox'
@@ -40,7 +41,7 @@ export function List({ tools, frame, list, mine, records, viewOnly }: Props) {
         {list.held.length > 0 && (
           <section className="stack">
             <h2 className="section-title">Held for you</h2>
-            <ul className="card list">
+            <ul className="list">
               {list.held.map((d) => (
                 <li key={d.id}><button className="row-link" onClick={() => tools.go({ d: d.id })}>
                   <span><strong>{d.vendor}</strong><span>From {d.by.join(' and ')}. Accept or reject it.</span></span>
@@ -51,7 +52,7 @@ export function List({ tools, frame, list, mine, records, viewOnly }: Props) {
           </section>
         )}
         {!open.length && !finished.length && (
-          <section className="card empty">
+          <section className="panel suggested empty">
             <Truck aria-hidden size={28} />
             <h2>No deliveries yet</h2>
             <p>{viewOnly ? 'They appear here once someone checks one in.' : 'When a truck arrives, start a delivery and photograph the invoice.'}</p>
@@ -60,7 +61,7 @@ export function List({ tools, frame, list, mine, records, viewOnly }: Props) {
         {open.length > 0 && (
           <section className="stack">
             <h2 className="section-title">Open</h2>
-            <ul className="card list">
+            <ul className="list">
               {open.map(({ id, delivery, counting, waiting }) => (
                 <li key={id}><button className="row-link" onClick={() => tools.go({ d: id })}>
                   <span>
@@ -71,7 +72,8 @@ export function List({ tools, frame, list, mine, records, viewOnly }: Props) {
                         : 'No lines yet'}
                       {' · '}{delivery.startedBy.split(' ')[0]}, {ago(delivery.startedAt)}
                     </span>
-                    {waiting && <span>Not uploaded yet</span>}
+                    {waiting && <Badge kind="waiting" />}
+                    {delivery.lines.length > 0 && <Meter part={delivery.lines.filter((l) => l.received !== null).length} whole={delivery.lines.length} />}
                     <Counting names={counting} />
                   </span>
                   <Badge kind="open" />
@@ -83,13 +85,13 @@ export function List({ tools, frame, list, mine, records, viewOnly }: Props) {
         {finished.length > 0 && (
           <section className="stack">
             <h2 className="section-title">Finished</h2>
-            <ul className="card list">
+            <ul className="list">
               {finished.map((d) => (
                 <li key={d.id}><button className="row-link" onClick={() => tools.go({ d: d.id })}>
                   <span>
                     <strong>{d.vendor}</strong>
                     <span>{some(d.lines, 'line')} · {d.finishedBy.split(' ')[0]}, {ago(d.finishedAt)}</span>
-                    {d.waiting && <span>Not uploaded yet</span>}
+                    {d.waiting && <Badge kind="waiting" />}
                     {d.photoWanted && <span>New photo needed</span>}
                     {d.driverMissing && isManager(tools.person) && <span>Driver’s answer missing</span>}
                     {d.reports > 0 && <span>{some(d.reports, 'report')} waiting for a manager</span>}

@@ -2,16 +2,17 @@
 import { Check, Minus, Plus, TriangleAlert } from 'lucide-react'
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { Badge } from '@/components/badges'
+import { Meter } from '@/components/meter'
 import { amount, type Line, moneyInName, moneyInNote, NO_MONEY, NO_MONEY_IN_NOTES, type Problem, problemNames, type ProblemType, type Unit, units } from '@/lib/deliveries'
 import { beforeLeaving } from '@/lib/device/leave'
 import type { Frame, Shown, Tools } from './app'
 import { Camera } from './camera'
 import { UnitChoice } from './lines'
-import { Back, Counting, Steps } from './parts'
+import { Back, Counting } from './parts'
 import { photoPlace } from './photos'
 
-export function Stepper({ value, label, onChange, children }: {
-  value: number | null; label: string; onChange: (n: number) => void; children?: React.ReactNode
+export function Stepper({ value, label, onChange }: {
+  value: number | null; label: string; onChange: (n: number) => void
 }) {
   const [typing, setTyping] = useState<string | null>(null)
   const at = value ?? 0
@@ -19,7 +20,7 @@ export function Stepper({ value, label, onChange, children }: {
     <div className="stepper">
       <button type="button" aria-label={`One less ${label}`} onClick={() => onChange(Math.max(0, at - 1))}><Minus aria-hidden size={26} /></button>
       <input
-        aria-label={`${label}, how many arrived`} inputMode="numeric" maxLength={4} autoComplete="off" placeholder="–"
+        className={String(typing ?? value ?? '').length > 3 ? 'long' : ''} aria-label={`${label}, how many arrived`} inputMode="numeric" maxLength={4} autoComplete="off" placeholder="–"
         value={typing ?? value ?? ''} onFocus={(e) => e.target.select()}
         onChange={(e) => {
           const typed = e.target.value.replace(/\D/g, '')
@@ -29,58 +30,59 @@ export function Stepper({ value, label, onChange, children }: {
         onBlur={() => setTyping(null)}
       />
       <button type="button" aria-label={`One more ${label}`} onClick={() => onChange(Math.min(9999, at + 1))}><Plus aria-hidden size={26} /></button>
-      {children}
     </div>
   )
 }
 
+/** Two quick taps on the main button must not count the next item as well. */
+const REST = 400
+
 export function CountStep({ tools, frame, shown }: { tools: Tools; frame: Frame; shown: Shown }) {
   const { delivery, id } = shown
+  const { lines } = delivery
+  const left = lines.filter((l) => l.received === null)
+  const conflicts = lines.filter((l) => l.conflict)
+
+  const [chosen, setChosen] = useState<string | null>(null)
+  const [last, setLast] = useState<string | null>(null)
+  const [draft, setDraft] = useState<Draft | null>(null)
   const [adding, setAdding] = useState(false)
-  const left = delivery.lines.filter((l) => l.received === null).length
-  return frame({
-    title: 'Count what arrived',
-    subtitle: left ? `${left} of ${delivery.lines.length} left to count` : 'Every line is counted.',
-    back: <Back onClick={() => tools.go({ d: id, step: 'lines' })} />,
-    footer: <button className="primary" onClick={() => tools.go({ d: id, step: 'review' })}>Next: review</button>,
-    children: (
-      <>
-        <Steps at={3} />
-        <Counting names={shown.record?.counting ?? []} />
-        <ol className="count-list">
-          {delivery.lines.map((line) => <CountLine key={line.id} line={line} tools={tools} shown={shown} />)}
-        </ol>
-        {adding
-          ? <ExtraItem tools={tools} deliveryId={id} onDone={() => setAdding(false)} />
-          : <button onClick={() => setAdding(true)}>Add an item that isn’t on the invoice</button>}
-      </>
-    ),
-  })
-}
-
-function CountLine({ line, tools, shown }: { line: Line; tools: Tools; shown: Shown }) {
-  const [draft, setDraft] = useState<number | null>(null)
-  const [marking, setMarking] = useState(false)
+  const [resting, setResting] = useState(false)
+  const [search, setSearch] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const pending = useRef<{ value: number; timer: ReturnType<typeof setTimeout> } | null>(null)
-  const { add } = tools
-  const latest = useRef(add)
-  latest.current = add
+  const card = useRef<HTMLElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
 
-  // Several quick taps become one entry in the history.
-  const keep = useCallback(async () => {
-    const waiting = pending.current
-    if (!waiting) return
-    pending.current = null
-    clearTimeout(waiting.timer)
+  // The open item stays open until this person moves on, even if someone else counts it meanwhile.
+  const open = lines.find((l) => l.id === chosen) ?? left[0] ?? null
+  useEffect(() => { if (open && open.id !== chosen) setChosen(open.id) }, [open, chosen])
+
+  // A number that was entered but not saved is kept when the person leaves the item, the screen or the app.
+  const latest = useRef({ add: tools.add, lines, draft })
+  latest.current = { add: tools.add, lines, draft: latest.current.draft }
+  const change = (next: Draft | null) => { latest.current.draft = next; setDraft(next) }
+  const record = useCallback(async (lineId: string, received: number, settles = false) => {
+    const line = latest.current.lines.find((l) => l.id === lineId)
+    if (!line) return true
     try {
-      await latest.current(shown.id, { kind: 'count', data: { lineId: line.id, received: waiting.value, settles: false } })
+      await latest.current.add(id, { kind: 'count', data: { lineId, received, settles } })
       setError(null)
-      if (!pending.current) setDraft(null)
+      return true
     } catch (failed) {
       setError((failed as Error).message)
+      return false
     }
-  }, [shown.id, line.id])
+  }, [id])
+  const keep = useCallback(async () => {
+    const entered = latest.current.draft
+    if (!entered) return true
+    latest.current.draft = null
+    const kept = await record(entered.lineId, entered.value)
+    // Leave the number on screen if it couldn't be saved, or if it changed meanwhile.
+    if (!kept) latest.current.draft ??= entered
+    else setDraft(latest.current.draft)
+    return kept
+  }, [record])
   useEffect(() => {
     const hide = () => { if (document.visibilityState === 'hidden') keep() }
     beforeLeaving.add(keep)
@@ -92,43 +94,156 @@ function CountLine({ line, tools, shown }: { line: Line; tools: Tools; shown: Sh
     }
   }, [keep])
 
-  function change(value: number) {
-    if (pending.current) clearTimeout(pending.current.timer)
-    setDraft(value)
-    pending.current = { value, timer: setTimeout(keep, 600) }
+  function show(lineId: string, saved?: string) {
+    setChosen(lineId)
+    setSearch('')
+    setResting(true)
+    setTimeout(() => setResting(false), REST)
+    requestAnimationFrame(() => {
+      heading.current?.focus({ preventScroll: true })
+      // A count that disagrees with someone else's needs a decision, so bring that card into view.
+      if (latest.current.lines.find((l) => l.id === saved)?.conflict) return window.scrollTo(0, 0)
+      const top = card.current?.getBoundingClientRect().top ?? 0
+      if (top < 0 || top > window.innerHeight / 2) card.current?.scrollIntoView({ block: 'start' })
+    })
   }
-  const settle = (received: number) => add(shown.id, { kind: 'count', data: { lineId: line.id, received, settles: true } })
+  async function openItem(lineId: string) {
+    if (await keep()) show(lineId)
+  }
+  async function save(line: Line, received: number) {
+    // Closing a counted item without changing it adds nothing to the history.
+    if (draft || line.received === null) change({ lineId: line.id, value: received })
+    if (!(await keep())) return
+    setLast(line.id)
+    const after = lines.slice(lines.indexOf(line) + 1).concat(lines).find((l) => l.received === null && l.id !== line.id)
+    show(after?.id ?? NONE, line.id)
+  }
 
-  const value = draft ?? line.received
-  const here = { ...line, received: value }
-  const short = value !== null && value < line.billed
-  return (
-    <li className={`panel${line.conflict ? ' amber' : ''}`}>
-      <div className="line-head">
-        <div>
-          <h2>{line.name}</h2>
-          <p className="note">{line.billed ? `${amount(line.billed, line.unit)} billed` : 'Not on the invoice'}</p>
-        </div>
-        {value === null ? <span className="meta">Not counted</span> : <span className="counted"><Check aria-hidden size={18} />Counted</span>}
+  const now = open
+  const value = now && (draft?.lineId === now.id ? draft.value : now.received)
+  const find = (l: Line) => l.name.toLowerCase().includes(search.trim().toLowerCase())
+  const toCount = left.filter((l) => l.id !== now?.id)
+  const counted = lines.filter((l) => l.received !== null && l.id !== now?.id)
+  const justCounted = search ? undefined : counted.find((l) => l.id === last)
+  const others = counted.filter((l) => l !== justCounted && find(l))
+
+  return frame({
+    title: delivery.vendor,
+    progress: (
+      <div className="progress stays">
+        <span><b role="status">{lines.length - left.length} of {lines.length} counted</b><span>Step 3 of 4</span></span>
+        <Meter part={lines.length - left.length} whole={lines.length} />
       </div>
-      <Stepper value={value} label={line.name} onChange={change}>
-        {line.billed > 0 && <button type="button" className={value === line.billed ? 'all-here pine' : 'all-here'} aria-label={`All here: ${line.name}`} onClick={() => change(line.billed)}>All here</button>}
-      </Stepper>
-      {line.conflict && (
-        <div className="stack-small" role="group" aria-label={`Two counts for ${line.name}`}>
-          <p><strong>Two people counted this differently. Which is right?</strong></p>
-          <div className="actions">
-            {line.conflict.map((c) => <button key={c.by} onClick={() => settle(c.received)}>{c.received} ({c.by.split(' ')[0]})</button>)}
-          </div>
-        </div>
-      )}
-      <ProblemBadges line={here} billed={line.billed} />
-      <button type="button" className={short ? 'pine' : ''} aria-expanded={marking} onClick={() => { keep(); setMarking(!marking) }}>
+    ),
+    back: <Back onClick={() => tools.go({ d: id, step: 'lines' })} />,
+    footer: <button className={left.length ? '' : 'primary'} onClick={async () => { if (await keep()) tools.go({ d: id, step: 'review' }) }}>Next: review</button>,
+    children: (
+      <>
+        <Counting names={shown.record?.counting ?? []} />
+        {conflicts.map((line) => (
+          <section key={line.id} className="panel amber" role="group" aria-label={`Two counts for ${line.name}`}>
+            <h2>{line.name}</h2>
+            <p>Two people counted this differently. Which is right?</p>
+            <div className="actions">
+              {line.conflict!.map((c) => <button key={c.by} onClick={() => record(line.id, c.received, true)}>{c.received} ({c.by.split(' ')[0]})</button>)}
+            </div>
+          </section>
+        ))}
+        {justCounted && <ul className="count-rows"><Counted key={`${justCounted.id} ${justCounted.received}`} line={justCounted} just onChange={() => openItem(justCounted.id)} /></ul>}
+        {now && (
+          <section ref={card} className="pine-card count-card" aria-label={`Counting ${now.name}`}>
+            <div className="stack-small">
+              <h2 ref={heading} tabIndex={-1}>{now.name}</h2>
+              <span className="billed">{now.billed ? `${amount(now.billed, now.unit)} billed` : 'Not on the invoice'}</span>
+            </div>
+            <Stepper key={now.id} value={value} label={now.name} onChange={(n) => change({ lineId: now.id, value: n })} />
+            <ProblemBadges line={{ ...now, received: value }} billed={now.billed} />
+            <SaveButton line={now} value={value} resting={resting} onSave={(n) => save(now, n)} />
+            <Wrong key={`wrong ${now.id}`} line={{ ...now, received: value }} tools={tools} shown={shown} onOpen={keep} />
+            {error && <p role="alert" className="error">{error}</p>}
+          </section>
+        )}
+        {!now && lines.length > 0 && (
+          <section className="panel suggested empty">
+            <span className="check"><Check aria-hidden size={26} strokeWidth={3} /></span>
+            <h2 ref={heading} tabIndex={-1}>Every line is counted</h2>
+            <p>Go to review, or change a count below.</p>
+          </section>
+        )}
+        {lines.length > 8 && (
+          <label>Find an item<input type="search" value={search} onChange={(e) => setSearch(e.target.value)} autoComplete="off" enterKeyHint="search" /></label>
+        )}
+        {search && !toCount.some(find) && !others.length && <p role="status">No item on this delivery matches “{search}”.</p>}
+        {toCount.some(find) && (
+          <section className="stack">
+            <h2 className="section-title">Still to count</h2>
+            <ul className="count-rows">
+              {toCount.filter(find).map((line) => (
+                <li key={line.id}>
+                  <button className="row-link" onClick={() => openItem(line.id)}>
+                    <span><strong>{line.name}</strong><span className="meta">{line.billed ? `${amount(line.billed, line.unit)} billed` : 'Not on the invoice'}</span></span>
+                    <span className="meta">Not counted</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {adding
+          ? <ExtraItem tools={tools} deliveryId={id} onDone={(lineId) => { setAdding(false); if (lineId) openItem(lineId) }} />
+          : <button onClick={() => setAdding(true)}>Add an item that isn’t on the invoice</button>}
+        {others.length > 0 && (
+          <section className="stack">
+            <h2 className="section-title">Counted</h2>
+            <ul className="count-rows">{others.map((line) => <Counted key={line.id} line={line} onChange={() => openItem(line.id)} />)}</ul>
+          </section>
+        )}
+      </>
+    ),
+  })
+}
+type Draft = { lineId: string; value: number }
+/** Stands for "no item open", once everything is counted. */
+const NONE = 'none'
+
+function SaveButton({ line, value, resting, onSave }: { line: Line; value: number | null; resting: boolean; onSave: (n: number) => void }) {
+  const gap = value === null ? 0 : value - line.billed
+  const all = line.billed > 0 && gap === 0
+  const label = all ? 'All here'
+    : value === null ? 'Enter how many arrived'
+    : `Save ${value}${line.billed ? ` · ${Math.abs(gap)} ${gap < 0 ? 'short' : 'extra'}` : ''}`
+  return (
+    <button
+      type="button" className={`mint${resting ? ' resting' : ''}`} disabled={resting || (value === null && !all)}
+      aria-label={all ? `All here: ${line.name}` : `${label}: ${line.name}`} onClick={() => onSave(value ?? line.billed)}
+    >{label}</button>
+  )
+}
+
+function Counted({ line, just, onChange }: { line: Line; just?: boolean; onChange: () => void }) {
+  return (
+    <li className={just ? 'just-counted' : ''}>
+      <span className="check"><Check aria-hidden size={15} strokeWidth={3} /></span>
+      <div>
+        <strong>{line.name}</strong>
+        <span className="meta">Counted {line.received}</span>
+        {line.problems.length > 0 && <div className="badge-row">{line.problems.map((p) => <Badge key={p.type} kind="problem" label={problemText(p, line.unit)} />)}</div>}
+      </div>
+      <button type="button" aria-label={`Change ${line.name}`} onClick={onChange}>Change</button>
+    </li>
+  )
+}
+
+function Wrong({ line, tools, shown, onOpen }: { line: Line; tools: Tools; shown: Shown; onOpen: () => Promise<unknown> }) {
+  const [marking, setMarking] = useState(false)
+  const short = line.received !== null && line.received < line.billed
+  return (
+    <>
+      <button type="button" className="outline" aria-expanded={marking} onClick={() => { onOpen(); setMarking(!marking) }}>
         {marking ? 'Done' : line.problems.length || short ? 'Add a photo, note or date' : 'Something’s wrong'}
       </button>
-      {marking && <Marking line={here} tools={tools} shown={shown} />}
-      {error && <p role="alert" className="error">{error}</p>}
-    </li>
+      {marking && <Marking line={line} tools={tools} shown={shown} />}
+    </>
   )
 }
 
@@ -235,16 +350,17 @@ function Marking({ line, tools, shown }: { line: Line; tools: Tools; shown: Show
   )
 }
 
-function ExtraItem({ tools, deliveryId, onDone }: { tools: Tools; deliveryId: string; onDone: () => void }) {
+function ExtraItem({ tools, deliveryId, onDone }: { tools: Tools; deliveryId: string; onDone: (lineId?: string) => void }) {
   const [unit, setUnit] = useState<Unit>('case')
   const [error, setError] = useState<string | null>(null)
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const name = String(new FormData(event.currentTarget).get('item')).trim()
     if (!name || moneyInName(name)) return setError(name ? NO_MONEY : 'Type the item’s name.')
+    const lineId = crypto.randomUUID()
     try {
-      await tools.add(deliveryId, { kind: 'line', data: { lineId: crypto.randomUUID(), name, billed: 0, unit } })
-      onDone()
+      await tools.add(deliveryId, { kind: 'line', data: { lineId, name, billed: 0, unit } })
+      onDone(lineId)
     } catch (failed) {
       setError((failed as Error).message)
     }
@@ -256,7 +372,7 @@ function ExtraItem({ tools, deliveryId, onDone }: { tools: Tools; deliveryId: st
       <UnitChoice unit={unit} onChange={setUnit} />
       {error && <p role="alert" className="error">{error}</p>}
       <button className="primary">Add and count it</button>
-      <button type="button" onClick={onDone}>Cancel</button>
+      <button type="button" onClick={() => onDone()}>Cancel</button>
     </form>
   )
 }

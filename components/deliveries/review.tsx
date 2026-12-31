@@ -64,7 +64,7 @@ export function ReviewStep({ tools, frame, shown }: { tools: Tools; frame: Frame
           <section className="panel amber">
             <h2>{[uncounted && `${uncounted} not counted`, conflicts && `${conflicts} counted two ways`].filter(Boolean).join(', ')}</h2>
             <p>Lines you don’t count stay marked “Not counted”.</p>
-            <button onClick={toCount}>Go back and count</button>
+            <button className="soft" onClick={toCount}>Go back and count</button>
           </section>
         )}
         <section className="card">

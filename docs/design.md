@@ -1,89 +1,163 @@
 # AisleHive design guide: Fresh Pine
 
-This guide describes the approved look and the rules for new screens. The colors and sizes match what is built in `app/globals.css`. If the two ever differ, ask the owner which is right.
+This guide describes the approved look and the rules for new screens. It replaces the earlier version. Colors and sizes live as named values in `app/globals.css`, and must match this guide.
 
-Where this guide and `docs/plan.md` disagree about what a feature does, the plan wins.
+The owner's mockups show the feel. Where a mockup and this guide differ, follow this guide. Where this guide and `docs/plan.md` disagree about what a feature does, the plan wins.
 
 ## Character
 
-AisleHive should feel like a sharp, trustworthy store manager in your pocket. It is not a spreadsheet, a generic admin dashboard or a chatbot.
+AisleHive should feel like a sharp, calm, trustworthy store manager in your pocket. It is not a spreadsheet, a generic admin dashboard or a chatbot.
 
-Use color to show what needs attention, never as decoration. Use real grocery wording, never placeholder text.
+Four things make it recognizable without a logo:
 
-**Never use:** sparkle icons, glowing orbs, robots, bee or honeycomb art, glass effects, purple-blue gradients, vegetable stock photos, profile photos, "AI active" dots or charts that answer no question.
+1. The **notched card** with a lime arrow that opens the proof.
+2. The soft **mint-to-cream wash** behind the top of every screen.
+3. The **floating bar** where only the current tab opens into a labeled pill.
+4. **Chunky** progress bars and big numbers.
+
+Use real grocery wording, never placeholder text.
+
+**Never use:** sparkle icons, glowing orbs, robots, bee or honeycomb art, glass effects, purple as a main or accent color, stock photos of people or vegetables, profile photos, rows of identical outlined white cards, or charts that answer no question. The violet Promised badge is the one small use of violet.
 
 ## Colors
 
 | Use | Name in the code | Light | Dark |
 | --- | --- | --- | --- |
-| Page background | `--page` | #F4F7F5 | #0B1210 |
-| Card | `--card` | #FFFFFF | #141D1A |
-| Main text | `--ink` | #0F2922 | #EEF5F1 |
-| Quiet text | `--soft` | #475853 | #B0C0B9 |
-| Card border | `--line` | #D8E0DC | #293732 |
-| Input and outlined button border | `--control` | #7D8C86 | #71827B |
-| Approval card | `--hero` | #0F2922 | #15332A |
-| Main button | `--strong` | #0F2922 | #DFF3EA |
-| Approve button | `--mint` | #7CE0B5 | #7CE0B5 |
-| Review card | `--amber` | #FDF3E1 | #241E12 |
-| Suggested card | `--mint-soft` | #E6F3EE | #13231E |
-| Status teal | `--teal` | #0F766E | #17665D |
-| Completed | `--done` | #16855B | #7CE0B5 |
-| Error text | `--red` | #A5281B | #FFB09F |
+| Page background | `--page` | #F6F8F7 | #0B1210 |
+| White surface: bar, finished rows, white buttons | `--card` | #FFFFFF | #141D1A |
+| Hairline around white rows | `--line` | #DDE5E1 | #26332F |
+| Main text | `--ink` | #0F1F1C | #F3F7F5 |
+| Quiet text | `--soft` | #52645F | #9BB0A9 |
+| Input border | `--control` | #7D8C86 | #71827B |
+| Deep Pine card | `--hero` | #0F2922 | #15332A |
+| Glow in the card's top right | `--hero-glow` | #1A4538 | #1D4538 |
+| Deep Pine card border | `--hero-line` | none | #2B5E4E |
+| Quiet text on Deep Pine | `--on-pine-soft` | #B7C9C2 | #B7C9C2 |
+| Main button outside a pine card | `--strong` | #0F2922, white text | #7CE0B5, #0F2922 text |
+| White pill button on cream or mint | `--soft-button` | #FFFFFF | #23302B |
+| Fresh Mint, main button on pine | `--mint` | #7CE0B5 | #7CE0B5 |
+| Bright Lime | `--lime` | #C8F542 | #C8F542 |
+| Warm Cream card | `--amber` | #FAF3E3 | #241E12 |
+| Soft Mint card | `--mint-soft` | #E6F4ED | #13231E |
+| Error card | `--error` | #FDEEE9 | #2E1814 |
+| Error icon and text | `--red` | #B93815 | #FFB09F |
+| Needs approval badge | `--approval-badge` | #FFD88A, #5C3A00 text | same |
+| Offline banner and waiting badge | `--offline` | #F4A261, #0F2922 text | same |
+| Focus outline | `--focus` | #1F7A57 | #7CE0B5 |
 
-- Text on the Approve button is always #0F2922.
-- Always use the named colors, so dark mode keeps working.
-- Dark mode exists only in the sample screens. The live app has no switch for it yet.
+**Header wash**
+
+- Light: `linear-gradient(135deg, #E4F2EA 0%, #FAF2E1 100%)`, fading into the page background.
+- Dark: `radial-gradient(circle at 85% 0%, #272B1F 0%, #0F1E19 55%, #0B1210 100%)`.
+
+**Rules**
+
+- Text and icons on Fresh Mint, Bright Lime and the offline orange are always #0F2922. Never use mint or lime as text on a light background. They are too pale to read.
+- Bright Lime appears only on proof arrows, today's bar in the sales chart, the tip of a progress bar and the check on a selected name. Never use it for a normal button.
+- Cream, mint and error cards have no border. White rows on the page keep the hairline, because white barely shows against the background.
+- A check mark is #0F2922 inside a Fresh Mint circle, so it can be seen.
+- On a pine card, focus outlines are Fresh Mint.
+- The Draft, Sent, Promised and Paid badge colors stay as they are in the code.
+- Always use the named colors, so dark mode keeps working. Dark mode exists only in the sample screens for now.
 
 ## Type
 
-- **Headings:** Plus Jakarta Sans. Page titles are 28px bold with slightly tight spacing. Card titles are 17 to 19px.
-- **Everything else:** Inter, 15px. Inputs are 16px, so phones do not zoom in.
-- **Smallest text:** 12px for badge labels, 13px for details. The bottom bar may shrink to 11px on very narrow phones.
-- **Numbers** line up in columns wherever they appear.
+| Use | Font | Size and line height |
+| --- | --- | --- |
+| Screen title | Plus Jakarta Sans, bold | 28/34px, 32px on laptops |
+| Delivery count | Plus Jakarta Sans, bold | 56/60px |
+| Metric | Plus Jakarta Sans, bold | 24 to 28px |
+| Approval card sentence | Plus Jakarta Sans, semibold | 18/24px |
+| Text and rows | Inter, regular or medium | 15/21px |
+| Buttons | Inter, semibold | 15/20px |
+| Details | Inter | 13px |
+| Capital-letter badges | Inter, semibold | 12/16px, +0.04em |
+
+- Headings use slightly tight spacing (-0.02em).
+- Inputs are 16px, so phones do not zoom in.
+- All digits use `tabular-nums`, so numbers line up.
 - Fonts are hosted inside the app.
 
 ## Shape and size
 
 | Part | Size |
 | --- | --- |
-| Main cards | 22px corners |
-| Rows, tiles, photos and inputs, except the Ask box | 16px corners |
-| Ask box | 22px corners |
-| Chips and claim status badges | 10px corners |
-| Buttons, filters and AI state badges, except PIN keys and name buttons | Fully rounded |
-| PIN keys and the name buttons on shared device sign-in | 16px corners |
-| Any button or link that is a main target | At least 48px tall |
-| PIN keys | 64px tall |
-| Plus and minus buttons when counting a delivery | At least 56px |
+| Pine and notched cards | 24px corners |
+| Cream, mint, error and metric cards | 20px corners |
+| Rows, name tiles, photos and inputs | 16px corners |
+| Proof chips | 10px corners |
+| Buttons, filters, badges, progress bars and the bottom bar | Fully rounded |
+| Main and secondary buttons | At least 48px tall |
+| Plus and minus when counting | At least 56px circles |
+| PIN keys | At least 56px tall |
+| Phone page margin | 16px |
+| Gap between cards | 12px |
+| Space inside cards | 18 to 20px |
 
-- Buttons fill the width on phones. On laptops they fit their text, at least 160px wide. There are two exceptions:
-  - Buttons inside Team and Settings rows, such as Set new PIN and Remove, stay small on every screen.
-  - The Sign in button fills its column on every screen.
-- Leave space at the bottom of phone screens so the navigation never covers content.
+- Everything sits on a 4px grid.
+- Buttons fill the width on phones. On laptops they fit their text, at least 160px wide. Small buttons inside Team and Settings rows stay small. Sign in fills its column.
+- Leave space at the bottom of phone screens so the bar never covers content.
 
-## Icons
+## Signature parts
 
-Use Lucide line icons. A lightbulb means suggested and a clipboard means count. An icon always comes with a text label, except for the bell, the send button and similar controls, which need a name for screen readers.
+### Notched card
 
-## The AI manager's three states
+- The top right corner has a 52px curved notch. A 40px lime circle with an up-right arrow sits in it. Its tap area is at least 48px.
+- The arrow opens the proof behind the card: the invoice photo, delivery photo, count, sale or claim history.
+- **Use the notch only when a real record exists and this person may open it.** Otherwise the card has a normal corner. Never draw a dead arrow.
+- The arrow has a spoken name, such as "Open proof for bread shortage".
+- The shape must work at any card height and with long text. Text never runs under the arrow, and the arrow's focus outline is never cut off.
+
+### Floating bar (phones)
+
+- A 60px white pill floating above the bottom edge.
+- Only the current tab opens into a dark pill with an icon and a label. The others show icons only.
+- Every icon has its tab name for screen readers, and a tap area of at least 48px.
+- It is hidden on sign-in and while counting a delivery.
+
+### Progress bar
+
+- 14 to 16px tall, filled from Fresh Mint to Bright Lime.
+- The numbers are always written next to it, such as "7 of 20 counted". The bar never stands alone.
+- A thin `--control` edge around the bar and its filled part keeps the pale colors visible.
+- Use it only when it measures something real. "Open credits" has no bar unless it is labeled, such as "$42 recovered of $94.80 claimed".
+
+### Seven-day sales chart
+
+- Seven thick rounded bars. The six days before are Fresh Mint.
+- **Today is always the last bar on the right.** Never show days that have not happened.
+- Today is Deep Pine with a lime cap, or solid lime in dark mode.
+- Each bar has the same thin `--control` edge.
+- Tapping a bar shows its day and amount. Screen readers get the same numbers as a list.
+
+## Buttons
+
+| Where | Main | Second |
+| --- | --- | --- |
+| On a pine card | Fresh Mint | White at 14%, no border, white text |
+| On cream or mint | White pill | Plain text button |
+| On an error card or the page | Deep Pine | White pill |
+
+"Something's wrong" is see-through with a thin white border on a pine card.
+
+## The AI manager's states
 
 | State | Look | Example |
 | --- | --- | --- |
-| Needs approval | Large Deep Pine card, warning triangle, mint Approve button | "Country White Bread was 2 trays short. $9.80 claim ready." |
-| Review or suggested | Amber card for review, soft mint card for a suggestion | "Milk may run out Friday. Count it to be sure." |
-| Handled for you | Quiet white rows with a check mark | "Filed 3 invoices" |
+| Needs approval | The one Deep Pine card, amber badge with a warning triangle, Approve and Edit | "Bread was 2 trays short. $9.80 claim ready." |
+| Review | Warm Cream card, white button | "Cost went up on 4 items." |
+| Suggested | Soft Mint card, white button | "Milk may run out Friday." |
+| Handled for you | Open list on the page background with mint checks and thin dividers | "Filed 3 invoices" |
 
-- Show only one large dark approval card at a time. Other approvals are compact.
-- The dark card is only for approvals, never for low stock or low confidence.
-- When nothing needs approval, say "You're all caught up" calmly.
+- One Deep Pine card per screen: the most important approval, or the thing being worked on, such as the item being counted or the most urgent low stock. Other approvals are compact rows.
 - Show an auto-limit label only on claims the AI manager sent within a limit the owner set.
+- There is no mascot, and no sparkle on or near Ask.
 
 ## Badges
 
 | Badge | Color | Icon |
 | --- | --- | --- |
-| Needs approval | Dark brown with light orange text | Warning triangle |
+| Needs approval | Amber | Warning triangle |
 | Price review | Amber | Tag |
 | Suggested | Teal | Lightbulb |
 | Asked of you, Count first | Teal | Clipboard |
@@ -96,16 +170,20 @@ Use Lucide line icons. A lightbulb means suggested and a clipboard means count. 
 | Short, Damaged, Wrong item, Extra | Amber | Warning triangle |
 | Found after finishing | Amber | Warning triangle |
 | Driver's answer missing, shown to managers only | Amber | Warning triangle |
+| Waiting to upload | Orange | Cloud with an arrow |
 
-- Claim badges look the same on every screen. Claims sit on white rows, not colored cards.
-- Stock confidence uses signal bars and the words Low, Medium or High.
 - Color is never the only sign of a status.
+- Stock confidence uses signal bars **and** the word Low, Medium or High.
+
+## Icons
+
+Lucide line icons, 1.75px lines, 2px when active. Icons come with a text label, except the unselected tabs in the bar, the proof arrow, Back, the bell and send. Those need a name for screen readers.
 
 ## Proof
 
-- A number opens its source only when a real record exists. Never add a dead link.
+- A number opens its source only when a real record exists.
 - Chips look tappable and open the invoice, count, claim or sale behind them.
-- In Ask, the number of sources matches the links shown.
+- In Ask, "Verified · 3 sources" matches the number of links shown. An estimate or reason is labeled Suggested, never Verified.
 - Totals come from the records, so every screen agrees.
 - Open and recovered credits are always separate totals.
 
@@ -114,8 +192,10 @@ Use Lucide line icons. A lightbulb means suggested and a clipboard means count. 
 The server decides this. Hiding something on screen is not enough.
 
 - Anyone using a PIN sees no costs, margins, profit or claim amounts, including admins and managers. A claim amount gives away the unit cost.
+- Daily sales totals stay hidden with a PIN for now. Selling prices show to admins, managers and accounting.
 - To approve a claim, admins and managers use their own login.
 - Team members never receive any dollar amounts, including shelf prices, on screen or from the server. They see quantities only.
+- **Invoice photos show costs.** Team members and anyone using a PIN never get an arrow, chip or thumbnail that opens one. The rules already built for who may open which photo do not change.
 - Accounting sees credits but does not approve claims.
 - Use the role names in the app: Admin, Manager, Accounting and Team member.
 
@@ -127,44 +207,79 @@ The server decides this. Hiding something on screen is not enough.
 | Accounting | Dashboard, Ask, Invoices, Sales, Reporting |
 | Team member | Dashboard, Deliveries, Inventory |
 
-- The bottom bar floats and the current tab is a dark pill.
-- More lists only the tabs that are not already in the bar.
-- From 1024px wide, a sidebar replaces the bar. It lists every tab the role can open, with admin tools in their own group and no More.
+- From 1024px wide, a slim 220px sidebar replaces the bar. It has the word AisleHive, the store name and a dark pill on the current tab. It lists every tab the role can open, with admin tools in their own group and no More.
+- The bar's More lists only tabs that are not already in it.
 - Credits lives under Invoices. Its Back button returns to the previous screen.
-- During a delivery count, one main action fixed at the bottom may replace the bar.
-- Sign-in screens have no navigation.
 
-## Screen patterns
+## Screens
 
-- **Header:** the store name in quiet text, then a bold title and one short line. On laptops, the store name appears only in the sidebar.
-- **Dashboard:** the briefing comes first. On wide screens, handled items, open credits and Ask sit in a second column.
-- **Inventory:** compact rows with name, estimate, confidence and last count. Tapping a row opens Quick count and Log waste. At most one urgent item is featured.
-- **Stock:** shown only for counted items. A delivered quantity is not stock.
-- **Ask:** the person's question in a dark bubble, the answer in a card with its sources.
+### Dashboard
+
+- Greeting, one short line, one pine approval card, then cream and mint cards, then Sales and Open credits, then Handled for you.
+- The number in "Three things need you today" matches the things shown.
+- Laptops use a wide column beside a narrower one, about 60/40, with a small Ask box on the right.
+
+### Count a delivery
+
+- The vendor name, "7 of 20 counted" and the progress bar stay at the top.
+- **One item is open at a time**, on the pine card. Finished items shrink to one row with a check.
+- **People count in whatever order the boxes come off the truck.** Items still to count are listed below the open card, and tapping one opens it. With more than 8 items, show a search box.
+- The count starts empty, showing a dash. Never fill in a number nobody counted.
+- The main button is **All here** until the person changes the number. Then it says what will be saved, such as **Save 10 · 2 short**. After saving, the next item opens.
+- A number entered but not saved is kept when the person opens another item, leaves the screen or is signed out.
+- The next item cannot be saved for 0.4 seconds, so a double tap never counts two.
+- After each item, show "Counted 12" with a **Change** button that reopens it. History is never deleted.
+- The number can also be typed.
+- Two people counting differently, adding an item that isn't on the invoice, problem photos, notes and dates all keep working.
+- No prices, costs or dollar signs, and no invoice arrow on this card.
+
+### Inventory
+
+- Filters: All, Low stock, Count soon.
+- One featured pine card for the most urgent item, then slim rows with name, estimate and confidence.
+- Stock shows only for counted items. A delivered quantity is not stock.
+
+### Credits
+
+- One pine card for the claim that needs approval, with photos, the steps Draft, Sent, Promised, Paid, and Approve and Edit. Other claims are white rows with their status badge.
+
+### Shared device sign-in
+
+- Two columns of name tiles with initials and name. Roles stay hidden until someone signs in. It must also work with 3 people or 15.
+- After a name is picked, the PIN keys must fit on a small phone without scrolling. Shrink the list to the chosen person with a "Not you?" button.
+- The caption gives the real auto-lock time from the code.
 
 ## Loading, empty, error and offline
 
-Built in Deliveries. Follow the same rules when each new screen is built.
-
 | State | What it should do |
 | --- | --- |
-| Loading | Show grey shapes in the same layout as the finished screen. Never show a zero while loading. |
-| Empty | Say why it is empty and offer the next step, such as "No deliveries yet. Receive one." |
-| Error | Say what went wrong in plain words, keep what the person entered and offer Try again. |
-| Offline | Show an orange banner with an icon and "Offline. Saving to this device." Show how many items are waiting to upload. |
+| Loading | Pale shapes in the same layout as the finished screen, including the notch. No spinner on top, and never a zero while loading. |
+| Empty | Soft mint card, such as "All clear, Rosa.", or say why it is empty and offer the next step. |
+| Error | Soft coral card. Say what went wrong and what is safe in plain words, name the right cause, keep what the person entered, and offer Try again. |
+| Offline | Solid orange banner with an icon and "Offline · Saving to this device". Show how many deliveries are waiting, never what they are. |
+
+Never say something is saved, uploaded or safe unless the code knows it is.
+
+## Movement
+
+- Buttons shrink to 97% for 100ms when pressed.
+- A counted item folds away in 240ms.
+- Proof slides up in 220ms.
+- With reduced motion turned on, all of these happen at once, without movement.
+- Movement never delays the next tap.
 
 ## Accessibility
 
-- Text contrast is at least 4.5 to 1. Large text, icons and input borders are at least 3 to 1.
+- Text contrast is at least 4.5 to 1. Large text, input borders and icons that carry meaning are at least 3 to 1.
 - Everything works with a keyboard and shows a clear focus outline.
-- Screens work at 320px wide without sideways scrolling.
-- Respect the device's reduced-motion setting.
+- Screens work at 320px wide without sideways scrolling, and with the phone's text size at 200%.
 
 ## Checking a new screen
 
-- [ ] Phone and laptop, in light and dark
+- [ ] Phone at 320px and 390px, and laptop
+- [ ] Light, and dark in the samples
 - [ ] Every role, with a PIN and with a personal login
 - [ ] Nothing hidden behind the navigation
 - [ ] Contrast and button sizes
-- [ ] Long names and large numbers
-- [ ] Loading, empty, error and offline states, once they are built
+- [ ] Long names, large numbers and long lists
+- [ ] Loading, empty, error and offline

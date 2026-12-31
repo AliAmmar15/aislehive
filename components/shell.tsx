@@ -5,6 +5,7 @@ import {
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { menuFor, pagesUnder, type Role, roleNames, tabsFor } from '@/lib/roles'
+import { initialsOf } from '@/lib/initials'
 import { SignOutButton } from './session-controls'
 
 const icons: Record<string, LucideIcon> = {
@@ -27,23 +28,26 @@ type Props = {
   dark?: boolean
   /** One main action that takes the place of the bottom bar on phones. */
   footer?: ReactNode
+  /** A progress bar under the title. */
+  progress?: ReactNode
+  /** The offline banner, above everything else. */
+  banner?: ReactNode
   children: ReactNode
 }
 
-export function Shell({ person, slug, title, subtitle, day, back, action, linkTo = (s) => `/${s}`, dark, footer, children }: Props) {
+export function Shell({ person, slug, title, subtitle, day, back, action, linkTo = (s) => `/${s}`, dark, footer, progress, banner, children }: Props) {
   const { bar, more } = menuFor(person.role)
   const tabs = tabsFor(person.role)
   const section = slug.split('/')[0]
   const firstName = person.name.split(' ')[0]
-  const initials = person.name.split(' ').map((part) => part[0]).join('')
   const barSlug = bar.some((tab) => tab.slug === section) ? section : 'more'
 
-  const link = (to: string, name: string, current: boolean) => {
+  const link = (to: string, name: string, current: boolean, quiet = false) => {
     const Icon = icons[to]
     return (
       <Link key={to} href={linkTo(to)} prefetch={false} aria-current={current ? 'page' : undefined}>
-        <Icon aria-hidden size={22} strokeWidth={1.8} />
-        <span>{name}</span>
+        <Icon aria-hidden size={22} strokeWidth={current ? 2 : 1.75} />
+        <span className={quiet && !current ? 'hidden-text' : undefined}>{name}</span>
       </Link>
     )
   }
@@ -68,13 +72,14 @@ export function Shell({ person, slug, title, subtitle, day, back, action, linkTo
           )}
         </nav>
         <div className="side-person">
-          <span className="initials" aria-hidden>{initials}</span>
+          <span className="initials" aria-hidden>{initialsOf(person.name)}</span>
           <span>{firstName} · {roleNames[person.role]}</span>
           <SignOutButton />
         </div>
       </aside>
 
       <div className="page">
+        {banner}
         <header className={day ? 'top' : 'top no-day'}>
           {back ?? <span className="top-store">{person.storeName}</span>}
           {day && <span className="top-day">{day}</span>}
@@ -90,6 +95,7 @@ export function Shell({ person, slug, title, subtitle, day, back, action, linkTo
           <div className="heading">
             <h1>{title}</h1>
             {subtitle && <p>{subtitle}</p>}
+            {progress}
           </div>
           {children}
           {footer && <div className="footer-action">{footer}</div>}
@@ -98,8 +104,8 @@ export function Shell({ person, slug, title, subtitle, day, back, action, linkTo
 
       {!footer && (
         <nav className="bar" aria-label="Main tabs">
-          {bar.map((tab) => link(tab.slug, tab.name, tab.slug === barSlug))}
-          {more.length > 0 && link('more', 'More', barSlug === 'more')}
+          {bar.map((tab) => link(tab.slug, tab.name, tab.slug === barSlug, true))}
+          {more.length > 0 && link('more', 'More', barSlug === 'more', true)}
         </nav>
       )}
     </div>

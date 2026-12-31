@@ -1,4 +1,5 @@
 'use client'
+import { Truck } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { moneyInName, NO_MONEY } from '@/lib/deliveries'
 import type { Frame, Tools } from './app'
@@ -37,7 +38,7 @@ export function Start({ tools, frame, vendors }: { tools: Tools; frame: Frame; v
       <>
         {vendors.length > 0 && (
           <div className="names">
-            {vendors.map((v) => <button key={v.id} disabled={busy} onClick={() => begin(v.id, v.name)}>{v.name}</button>)}
+            {vendors.map((v) => <button key={v.id} className="tile" disabled={busy} onClick={() => begin(v.id, v.name)}><Truck aria-hidden size={22} strokeWidth={1.75} />{v.name}</button>)}
           </div>
         )}
         {adding || !vendors.length ? (

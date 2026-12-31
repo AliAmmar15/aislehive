@@ -2,6 +2,8 @@
 import { Check, ChevronRight, ImageIcon, Lock, TriangleAlert } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { Badge } from '@/components/badges'
+import { Meter } from '@/components/meter'
+import { NotchedCard } from '@/components/notched'
 import { ago, buildDelivery, driverAnswers, moneyInNote, NO_MONEY_IN_NOTES, problemLines, problemNames } from '@/lib/deliveries'
 import { canManage, canOpenPhotos, canReceive, type DeliveryRecord, type HeldWork, isManager } from '@/lib/delivery-types'
 import { send } from '@/lib/send'
@@ -27,6 +29,8 @@ export function Detail({ tools, frame, id, shown, record, viewOnly }: Props) {
   const { finishedAt, finishedBy, lines, pages } = delivery
   const problems = problemLines(delivery)
   const counted = lines.filter((l) => l.received !== null).length
+  // The arrow needs a saved invoice photo and someone who may open it.
+  const invoice = canOpenPhotos(person) ? pages.find((p) => photoPlace(shown, p.photoId) === 'Saved') : undefined
   const mayWork = canReceive(person) && !viewOnly
   const step = !pages.length && !delivery.noPhoto ? 'photos' : !lines.length ? 'lines' : counted < lines.length ? 'count' : 'review'
 
@@ -36,28 +40,37 @@ export function Detail({ tools, frame, id, shown, record, viewOnly }: Props) {
     back,
     children: (
       <>
-        <div className="badge-row">
-          <Badge kind={finishedAt ? 'finished' : 'open'} />
-          {problems.length > 0 && <Badge kind="problem" label={`${problems.length} ${problems.length === 1 ? 'problem' : 'problems'}`} />}
-          {delivery.driverMissing && isManager(person) && <Badge kind="problem" label="Driver’s answer missing" />}
-        </div>
+        <NotchedCard
+          className={finishedAt ? `panel ${problems.length ? 'amber' : 'suggested'}` : 'pine-card'} aria-label="Summary"
+          proof={invoice && { name: `Open the ${delivery.vendor} invoice`, open: () => tools.go({ d: id, photo: invoice.photoId }) }}
+        >
+          <div className="beside-notch">
+            <div className="badge-row">
+              <Badge kind={finishedAt ? 'finished' : 'open'} />
+              {problems.length > 0 && <Badge kind="problem" label={`${problems.length} ${problems.length === 1 ? 'problem' : 'problems'}`} />}
+              {delivery.driverMissing && isManager(person) && <Badge kind="problem" label="Driver’s answer missing" />}
+            </div>
+            <h2>{lines.length ? `${counted} of ${lines.length} counted` : 'No lines entered yet'}</h2>
+          </div>
+          {!finishedAt && lines.length > 0 && <Meter part={counted} whole={lines.length} />}
+          {!finishedAt && mayWork && (
+            <button className="mint big" onClick={() => tools.go({ d: id, step })}>
+              {record?.counting.length ? 'Join and help count' : 'Continue'}
+            </button>
+          )}
+        </NotchedCard>
         <Counting names={record?.counting ?? []} />
         {heldCards}
-        {!finishedAt && mayWork && (
-          <button className="primary big" onClick={() => tools.go({ d: id, step })}>
-            {record?.counting.length ? 'Join and help count' : 'Continue'}
-          </button>
-        )}
         {pages.filter((p) => p.wanted).map((page) => (
           <section key={page.photoId} className="panel amber">
             <span className="badge review"><TriangleAlert aria-hidden size={14} strokeWidth={2.2} />New photo needed</span>
             <h2>Page {pages.indexOf(page) + 1} is hard to read</h2>
             <p>{page.wanted!.by}: {page.wanted!.reason}</p>
-            {mayWork && <button className="pine" onClick={() => setRetaking(page.photoId)}>Take a new photo</button>}
+            {mayWork && <button onClick={() => setRetaking(page.photoId)}>Take a new photo</button>}
           </section>
         ))}
         {delivery.driver && problems.length > 0 && (
-          <p className="calm-line">{delivery.driver === 'agreed' ? <Check aria-hidden size={20} className="done" /> : <TriangleAlert aria-hidden size={20} />}{driverAnswers[delivery.driver]}</p>
+          <p className="calm-line">{delivery.driver === 'agreed' ? <span className="check"><Check aria-hidden size={15} strokeWidth={3} /></span> : <TriangleAlert aria-hidden size={20} />}{driverAnswers[delivery.driver]}</p>
         )}
         {finishedAt && <Reports shown={shown} tools={tools} mayReport={mayWork} />}
         <Photos shown={shown} tools={tools} />
@@ -187,8 +200,8 @@ function Held({ deliveryId, work, record, tools }: { deliveryId: string; work: H
       </ul>
       {error && <p role="alert" className="error">{error}</p>}
       <div className="actions">
-        <button className="pine" onClick={() => decide(true)}>Accept</button>
-        <button onClick={() => decide(false)}>Reject</button>
+        <button onClick={() => decide(true)}>Accept</button>
+        <button className="plain" onClick={() => decide(false)}>Reject</button>
       </div>
     </section>
   )

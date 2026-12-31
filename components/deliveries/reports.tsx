@@ -24,7 +24,7 @@ export function Reports({ shown, tools, mayReport }: { shown: Shown; tools: Tool
                 <p><strong>{r.item}:</strong> {r.note}</p>
                 <span className="meta">From {r.by}, {ago(r.at)}</span>
                 <p className="calm-line">
-                  {r.decision!.accepted ? <Check aria-hidden size={18} className="done" /> : <X aria-hidden size={18} />}
+                  {r.decision!.accepted ? <span className="check"><Check aria-hidden size={15} strokeWidth={3} /></span> : <X aria-hidden size={18} />}
                   {r.decision!.accepted ? 'Accepted' : 'Dismissed'} by {r.decision!.by}
                 </p>
               </li>
@@ -62,8 +62,8 @@ function Waiting({ report, shown, tools }: { report: Report; shown: Shown; tools
           {report.photoId && <button onClick={() => tools.go({ d: shown.id, photo: report.photoId! })}>See the photo</button>}
           {error && <p role="alert" className="error">{error}</p>}
           <div className="actions">
-            <button className="pine" disabled={busy} onClick={() => decide(true)}>Accept</button>
-            <button disabled={busy} onClick={() => decide(false)}>Dismiss</button>
+            <button disabled={busy} onClick={() => decide(true)}>Accept</button>
+            <button className="plain" disabled={busy} onClick={() => decide(false)}>Dismiss</button>
           </div>
         </>
       ) : <p>{isManager(person) ? 'Use your own login to accept or dismiss it.' : 'Waiting for a manager.'}</p>}

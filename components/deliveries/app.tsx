@@ -5,7 +5,7 @@ import { DeviceWork, useOutbox, WaitingNotice } from '@/components/device-work'
 import { IdleSignOut, leftTooLong } from '@/components/session-controls'
 import { Shell } from '@/components/shell'
 import { buildDelivery, type Delivery, type DeliveryEvent, isId, type NewEvent } from '@/lib/deliveries'
-import { canReceive, type DeliveryList, type DeliveryRecord, type Person } from '@/lib/delivery-types'
+import { canOpenPhotos, canReceive, type DeliveryList, type DeliveryRecord, type Person } from '@/lib/delivery-types'
 import { leave } from '@/lib/device/leave'
 import { addEvent, addPhoto, forgetSaved, type Mine, myEvents, renewPass, setOnline } from '@/lib/device/outbox'
 import { save, saved } from '@/lib/device/person'
@@ -31,7 +31,7 @@ export type Tools = {
   refresh: () => Promise<unknown>
 }
 export type Frame = (props: {
-  title: string; subtitle?: ReactNode; back?: ReactNode; footer?: ReactNode; children: ReactNode
+  title: string; subtitle?: ReactNode; progress?: ReactNode; back?: ReactNode; footer?: ReactNode; children: ReactNode
 }) => ReactNode
 
 type Answer<T> = { data: T } | { failed: 'offline' | 'signed-out' | 'missing' | 'error' }
@@ -196,10 +196,9 @@ function App({ viewOnly }: { viewOnly: boolean }) {
     addPhoto: (deliveryId, blob) => addPhoto(person, deliveryId, blob),
   }
 
-  const frame: Frame = ({ title, subtitle, back, footer, children }) => (
+  const frame: Frame = ({ title, subtitle, progress, back, footer, children }) => (
     <>
-      <Shell person={person} slug={viewOnly ? 'invoices/deliveries' : 'deliveries'} title={title} subtitle={subtitle} back={back} footer={footer}>
-        <WaitingNotice always />
+      <Shell person={person} slug={viewOnly ? 'invoices/deliveries' : 'deliveries'} title={title} subtitle={subtitle} progress={progress} back={back} footer={footer} banner={<WaitingNotice always />}>
         {trouble === 'signed-out' && (
           <div className="notice" role="status">
             <p>You were signed out while the signal was gone. Your work is saved. <a href="/sign-in">Sign in again</a> to see everyone’s changes.</p>
@@ -226,7 +225,7 @@ function App({ viewOnly }: { viewOnly: boolean }) {
   if (!shown && !record?.held.length) {
     return frame({
       title: 'Delivery', back: <Back onClick={() => go({})} />,
-      children: trouble && trouble !== 'signed-out' ? <Trouble kind={trouble} retry={refresh} /> : <Shapes />,
+      children: trouble && trouble !== 'signed-out' ? <Trouble kind={trouble} retry={refresh} /> : <Shapes detail arrow={canOpenPhotos(person)} />,
     })
   }
   if (shown && photo && isId(photo)) return <PhotoPage key={photo} tools={tools} frame={frame} shown={shown} photoId={photo} />
