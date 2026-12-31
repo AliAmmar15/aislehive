@@ -67,7 +67,7 @@ export function LinesStep({ tools, frame, shown }: { tools: Tools; frame: Frame;
           <button className="primary">{editing ? 'Save change' : 'Add line'}</button>
         </form>
         {delivery.lines.length > 0 && (
-          <ol className="card list">
+          <ol className="list">
             {delivery.lines.map((line) => (
               <li key={line.id}>
                 <div><strong>{line.name}</strong><span>{amount(line.billed, line.unit)} billed</span></div>

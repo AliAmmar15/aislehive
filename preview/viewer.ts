@@ -19,6 +19,8 @@ export type Viewer = {
   canApprove: boolean
   canOpen: (tab: string) => boolean
   caughtUp: boolean
+  /** Shows how the Dashboard looks while loading, after an error or without a signal. */
+  state: 'loading' | 'error' | 'offline' | null
   dark: boolean
   link: (path: string, extra?: Record<string, string>) => string
 }
@@ -42,9 +44,10 @@ export function readViewer(search: Search): Viewer {
   const kind = key.endsWith('-pin') ? 'pin' : 'personal'
   const caughtUp = search.state === 'caught-up'
   const dark = search.theme === 'dark'
+  const state = search.state === 'loading' || search.state === 'error' || search.state === 'offline' ? search.state : null
   const kept = { as: key, ...(caughtUp && { state: 'caught-up' }), ...(dark && { theme: 'dark' }) }
   return {
-    key, role, kind, caughtUp, dark,
+    key, role, kind, caughtUp, dark, state,
     name: people[role],
     firstName: people[role].split(' ')[0],
     canSeeCosts: kind === 'personal' && role !== 'team_member',

@@ -16,7 +16,7 @@ const pinStates = {
 async function Team({ session }: { session: Session }) {
   const team = await listTeam(session)
   return (
-    <ul className="card list">
+    <ul className="list">
       {team.map((person) => (
         <li key={person.id}>
           <div>
@@ -65,7 +65,7 @@ export default async function TabPage({ params }: PageProps<'/[tab]'>) {
     if (!more.length) notFound()
     return (
       <SignedInShell session={session} title="More" slug="more">
-        <ul className="card list">
+        <ul className="list">
           {more.map((tab) => (
             <li key={tab.slug}><Link href={`/${tab.slug}`} prefetch={false}>{tab.name}</Link></li>
           ))}
@@ -82,7 +82,7 @@ export default async function TabPage({ params }: PageProps<'/[tab]'>) {
     <SignedInShell session={session} title={tab.name} slug={slug}>
       {!adminTab && <div className="card"><p>{tab.purpose}</p><p className="note">Not built yet.</p></div>}
       {slug === 'invoices' && (
-        <ul className="card list">
+        <ul className="list">
           {pagesUnder(slug, session.role).map((page) => (
             <li key={page.slug}><Link href={`/${page.slug}`} prefetch={false}>{page.name}</Link></li>
           ))}

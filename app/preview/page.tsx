@@ -30,13 +30,14 @@ export default function PreviewIndex() {
               .map(({ key, label }) => <li key={key}><Link href={`/preview/${screen.path}?as=${key}`} prefetch={false}>{label}</Link></li>)}
             <li><Link href={`/preview/${screen.path}?theme=dark&as=${screen.path === 'inventory' ? 'manager' : 'admin'}`} prefetch={false}>Dark</Link></li>
             {screen.path === 'dashboard' && <li><Link href="/preview/dashboard?as=admin&state=caught-up" prefetch={false}>No approvals waiting</Link></li>}
+            {screen.path === 'dashboard' && (['loading', 'error', 'offline'] as const).map((state) => <li key={state}><Link href={`/preview/dashboard?as=admin&state=${state}`} prefetch={false}>{state[0].toUpperCase() + state.slice(1)}</Link></li>)}
           </ul>
         </section>
       ))}
       <section className="panel">
         <h2>Badges and buttons</h2>
         <p className="badge-row">
-          {(['approval', 'review', 'suggested', 'count', 'draft', 'sent', 'promised', 'paid'] as const).map((kind) => <Badge key={kind} kind={kind} />)}
+          {(['approval', 'review', 'suggested', 'count', 'draft', 'sent', 'promised', 'approved', 'partly', 'paid', 'denied', 'cancelled', 'needs-check'] as const).map((kind) => <Badge key={kind} kind={kind} />)}
         </p>
         <p className="badge-row"><Confidence level="low" /><Confidence level="medium" /><Confidence level="high" /></p>
         <div className="actions"><button className="mint">Approve</button><button className="pine">Review</button><button className="outline">Edit</button></div>
