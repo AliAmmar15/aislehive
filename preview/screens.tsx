@@ -72,18 +72,27 @@ export function Dashboard({ viewer }: { viewer: Viewer }) {
   const office = viewer.role !== 'team_member'
   const needs: ReactNode[] = []
   let approval: ReactNode = null
-  if (viewer.canApprove && !viewer.caughtUp) {
+  if (viewer.canApprove && !viewer.caughtUp && !viewer.canSeeCosts) {
+    // A shared device says only that something is waiting, with nothing about what it is.
+    approval = (
+      <section className="approval pine-card">
+        <div className="stack-small">
+          <Badge kind="approval" />
+          <h2>Something needs your approval. Sign in with your own login to see it.</h2>
+        </div>
+      </section>
+    )
+  } else if (viewer.canApprove && !viewer.caughtUp) {
     const { invoice, line, amountCents } = claimSource(draft)
     approval = (
       <NotchedCard className="approval pine-card" proof={{ name: `Open proof for the ${line.item} shortage`, href: viewer.link(`record/${draft.id}`) }}>
         <div className="approval-text beside-notch">
           <Badge kind="approval" />
           <h2>
-            {line.item} was {plural(draft.quantity, line.unit)} short.{' '}
-            {viewer.canSeeCosts ? `${dollars(amountCents)} claim ready.` : 'A claim is ready.'}
+            {line.item} was {plural(draft.quantity, line.unit)} short. {dollars(amountCents)} claim ready.
           </h2>
         </div>
-        {viewer.canSeeCosts && <Link className="approval-photo" href={viewer.link(`record/${invoice.id}`)} prefetch={false}><InvoiceThumb invoice={invoice} /></Link>}
+        <Link className="approval-photo" href={viewer.link(`record/${invoice.id}`)} prefetch={false}><InvoiceThumb invoice={invoice} /></Link>
         <ApproveButtons viewer={viewer} label="Approve" />
       </NotchedCard>
     )

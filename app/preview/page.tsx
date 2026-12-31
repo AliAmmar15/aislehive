@@ -37,7 +37,7 @@ export default function PreviewIndex() {
       <section className="panel">
         <h2>Badges and buttons</h2>
         <p className="badge-row">
-          {(['approval', 'review', 'suggested', 'count', 'draft', 'sent', 'promised', 'paid'] as const).map((kind) => <Badge key={kind} kind={kind} />)}
+          {(['approval', 'review', 'suggested', 'count', 'draft', 'sent', 'promised', 'approved', 'partly', 'paid', 'denied', 'cancelled', 'needs-check'] as const).map((kind) => <Badge key={kind} kind={kind} />)}
         </p>
         <p className="badge-row"><Confidence level="low" /><Confidence level="medium" /><Confidence level="high" /></p>
         <div className="actions"><button className="mint">Approve</button><button className="pine">Review</button><button className="outline">Edit</button></div>

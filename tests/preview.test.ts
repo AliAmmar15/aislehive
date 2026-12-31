@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { type ChildProcess, spawn } from 'node:child_process'
 import path from 'node:path'
 import { after, before, test } from 'node:test'
-import { freePort } from './setup.ts'
+import { chromium } from 'playwright-core'
+import { chrome, freePort } from './setup.ts'
 
 let web: ChildProcess
 let site: string
@@ -93,6 +94,42 @@ test('approvals show only to people who can approve, and "all caught up" replace
   assert.doesNotMatch((await get('dashboard', 'accounting')).main, /<section class="approval /)
   assert.doesNotMatch((await get('invoices/credits', 'accounting')).main, /<section class="approval /)
   assert.doesNotMatch((await get('invoices/credits', 'manager-pin')).text, /Approve & send/)
+})
+
+test('with a PIN, the approval card says only that something is waiting', async () => {
+  for (const who of ['admin-pin', 'manager-pin']) {
+    const { main } = await get('dashboard', who)
+    const card = main.match(/<section class="approval .*?<\/section>/s)![0]
+    assert.equal(card.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), 'Needs approval Something needs your approval. Sign in with your own login to see it.')
+    assert.doesNotMatch(card, /href|<button|claim|amount/i)
+  }
+  assert.match((await get('dashboard', 'manager')).text, /2 trays short\. \$9\.80 claim ready\./)
+})
+
+test('every claim badge has its icon and its word', async () => {
+  const html = (await (await fetch(site)).text()).replace(/<!--.*?-->/g, '')
+  for (const [kind, icon, word] of [
+    ['approved', 'check', 'Approved'], ['partly', 'contrast', 'Partly paid'], ['denied', 'x', 'Denied'],
+    ['cancelled', 'x', 'Cancelled'], ['needs-check', 'triangle-alert', 'Needs a check'],
+  ]) assert.match(html, new RegExp(`<span class="badge ${kind}"><svg[^>]*lucide-${icon}[ "][^>]*>(?:(?!</svg>).)*</svg>${word}</span>`), word)
+})
+
+test('the sales card shows a day’s amount only when another day is tapped', { skip: chrome ? false : 'Chrome isn’t installed.' }, async () => {
+  const browser = await chromium.launch({ executablePath: chrome, args: process.getuid?.() === 0 ? ['--no-sandbox'] : [] })
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 800 } })
+    await page.goto(`${site}/dashboard?as=admin`, { waitUntil: 'networkidle' })
+    const line = page.locator('.sales > .note')
+    const bars = page.locator('.sales-bars button')
+    const top = async () => (await bars.first().boundingBox())!.y - (await page.locator('.sales').boundingBox())!.y
+    assert.equal(await line.textContent(), '')
+    const before = await top()
+    await bars.nth(4).click()
+    assert.equal(await line.textContent(), 'Sunday: $4,158')
+    assert.equal(await top(), before, 'the bars stay still')
+    await bars.last().click()
+    assert.equal(await line.textContent(), '')
+  } finally { await browser.close() }
 })
 
 test('stock appears only for counted items, never from a delivery alone', async () => {

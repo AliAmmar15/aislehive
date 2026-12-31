@@ -2,14 +2,14 @@
 import { useState } from 'react'
 import { wholeDollars } from '@/lib/money'
 
-/** The last seven days, with today always last. Every bar is also a list item that reads out its day and amount. */
+/** The last seven days, with today always last. Today's total is already on the card, so the line above the bars is only for other days. Every bar reads out its day and amount. */
 export function SalesChart({ days }: { days: { day: string; cents: number }[] }) {
   const [shown, setShown] = useState(days.length - 1)
   const most = Math.max(...days.map((d) => d.cents), 1)
   const name = (i: number) => (i === days.length - 1 ? 'Today' : days[i].day)
   return (
     <div className="sales">
-      <p className="note" aria-hidden>{name(shown)}: <b>{wholeDollars(days[shown].cents)}</b></p>
+      <p className="note" aria-hidden>{shown < days.length - 1 && <>{name(shown)}: <b>{wholeDollars(days[shown].cents)}</b></>}</p>
       <ul className="sales-bars" aria-label="Sales for the last seven days">
         {days.map((d, i) => (
           <li key={d.day}>

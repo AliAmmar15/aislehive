@@ -1,4 +1,4 @@
-import { Check, ClipboardList, Clock, CloudUpload, Lightbulb, PencilLine, Send, Tag, TriangleAlert } from 'lucide-react'
+import { Check, ClipboardList, Clock, CloudUpload, Contrast, Lightbulb, PencilLine, Send, Tag, TriangleAlert, X } from 'lucide-react'
 
 const kinds = {
   approval: [TriangleAlert, 'Needs approval'],
@@ -9,6 +9,11 @@ const kinds = {
   sent: [Send, 'Sent'],
   promised: [Clock, 'Promised'],
   paid: [Check, 'Paid'],
+  approved: [Check, 'Approved'],
+  partly: [Contrast, 'Partly paid'],
+  denied: [X, 'Denied'],
+  cancelled: [X, 'Cancelled'],
+  'needs-check': [TriangleAlert, 'Needs a check'],
   open: [ClipboardList, 'Open'],
   finished: [Check, 'Finished'],
   problem: [TriangleAlert, 'Problem'],

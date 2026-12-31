@@ -41,6 +41,7 @@ Use real grocery wording, never placeholder text.
 | Soft Mint card | `--mint-soft` | #E6F4ED | #13231E |
 | Error card | `--error` | #FDEEE9 | #2E1814 |
 | Error icon and text | `--red` | #B93815 | #FFB09F |
+| Denied badge | `--red-badge`, `--red-ink` | #FBDCD2, #8A2A10 text | #55231A, #FFC9BB text |
 | Needs approval badge | `--approval-badge` | #FFD88A, #5C3A00 text | same |
 | Offline banner and waiting badge | `--offline` | #F4A261, #0F2922 text | same |
 | Focus outline | `--focus` | #1F7A57 | #7CE0B5 |
@@ -128,7 +129,7 @@ Use real grocery wording, never placeholder text.
 - **Today is always the last bar on the right.** Never show days that have not happened.
 - Today is Deep Pine with a lime cap, or solid lime in dark mode.
 - Each bar has the same thin `--control` edge.
-- Tapping a bar shows its day and amount. Screen readers get the same numbers as a list.
+- Tapping another day's bar shows its day and amount. Today's total is already the big number, so it isn't repeated. Screen readers get the same numbers as a list.
 
 ## Buttons
 
@@ -164,7 +165,12 @@ Use real grocery wording, never placeholder text.
 | Draft | Grey | Pencil |
 | Sent | Blue | Paper plane |
 | Promised | Violet | Clock |
+| Approved | Teal | Check |
+| Partly paid | Green | Half-filled circle |
 | Paid | Green | Check |
+| Denied | Red | X |
+| Cancelled | Grey | X |
+| Needs a check | Amber | Warning triangle |
 | Delivery open | Grey | Clipboard |
 | Delivery finished | Green | Check |
 | Short, Damaged, Wrong item, Extra | Amber | Warning triangle |
@@ -193,7 +199,7 @@ The server decides this. Hiding something on screen is not enough.
 
 - Anyone using a PIN sees no costs, margins, profit or claim amounts, including admins and managers. A claim amount gives away the unit cost.
 - Daily sales totals stay hidden with a PIN for now. Selling prices show to admins, managers and accounting.
-- To approve a claim, admins and managers use their own login.
+- To approve a claim, admins and managers use their own login. With a PIN, the Dashboard's approval card says only "Something needs your approval. Sign in with your own login to see it." It has no arrow and doesn't mention claims or amounts.
 - Team members never receive any dollar amounts, including shelf prices, on screen or from the server. They see quantities only.
 - **Invoice photos show costs.** Team members and anyone using a PIN never get an arrow, chip or thumbnail that opens one. The rules already built for who may open which photo do not change.
 - Accounting sees credits but does not approve claims.
@@ -224,6 +230,7 @@ The server decides this. Hiding something on screen is not enough.
 - The vendor name, "7 of 20 counted" and the progress bar stay at the top.
 - **One item is open at a time**, on the pine card. Finished items shrink to one row with a check.
 - **People count in whatever order the boxes come off the truck.** Items still to count are listed below the open card, and tapping one opens it. With more than 8 items, show a search box.
+- On laptops the counting card is as wide as the rest of the page.
 - The count starts empty, showing a dash. Never fill in a number nobody counted.
 - The main button is **All here** until the person changes the number. Then it says what will be saved, such as **Save 10 · 2 short**. After saving, the next item opens.
 - A number entered but not saved is kept when the person opens another item, leaves the screen or is signed out.

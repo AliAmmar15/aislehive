@@ -212,6 +212,8 @@ test('counting works by keyboard, with reduced motion, and with text at twice th
       return box.width > 1 && (box.right > innerWidth + 1 || box.left < -1 || e.scrollWidth > e.clientWidth + 2)
     }).map((e) => e.getAttribute('aria-label') ?? e.textContent))
     assert.deepEqual(cut, [], where)
+    const [card, rows] = await page.evaluate(() => ['.count-card', '.count-rows'].map((s) => document.querySelector(s)!.getBoundingClientRect()).map((b) => [b.left, b.right]))
+    assert.deepEqual(card, rows, `the counting card is as wide as the list, ${where}`)
     await page.evaluate(() => document.querySelector('.count-card')!.scrollIntoView({ block: 'start' }))
     await shot(page, `31-count-${width}-${text / 16}x`)
   }
