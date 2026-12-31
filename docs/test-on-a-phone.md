@@ -5,7 +5,7 @@ This uses GitHub Codespaces. The app runs on a computer at GitHub, and only your
 ## Start it the first time
 
 1. In your phone's browser (Safari on iPhone, Chrome on Android), sign in at [github.com](https://github.com).
-2. Open [codespaces.new/AliAmmar15/aislehive/tree/codespaces](https://codespaces.new/AliAmmar15/aislehive/tree/codespaces?quickstart=1).
+2. Open [codespaces.new/AliAmmar15/aislehive/tree/main](https://codespaces.new/AliAmmar15/aislehive/tree/main?quickstart=1).
 3. Check that the machine type is **2-core**, then tap **Create codespace**.
 4. Wait a few minutes and keep the page open. A page called **START-HERE** opens with the address and the logins. If it doesn't, scroll up in the black terminal panel at the bottom, which shows the same thing.
 5. Tap **Open the test site**. If GitHub asks, sign in or tap Continue. Bookmark the site.
