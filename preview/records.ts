@@ -48,6 +48,10 @@ export const invoices: Invoice[] = [
   },
 ]
 
+/** Register sales for the last seven days, oldest first. Today is always the last one. */
+export const salesDays = [361200, 398500, 344900, 372400, 415800, 402100, 428000].map((cents, i, all) => ({ day: dayName(all.length - 1 - i), cents }))
+salesDays[salesDays.length - 1].day = todayName
+
 export type ClaimStatus = 'draft' | 'sent' | 'promised' | 'paid'
 export type Claim = {
   id: string
@@ -75,6 +79,7 @@ export const claimSource = (claim: Claim) => {
 const total = (list: Claim[]) => list.reduce((sum, c) => sum + claimSource(c).amountCents, 0)
 export const openClaims = claims.filter((c) => c.status !== 'paid')
 export const openCents = total(openClaims)
+export const claimedCents = total(claims)
 export const recoveredCents = total(claims.filter((c) => c.status === 'paid'))
 
 export const priceChanges = [

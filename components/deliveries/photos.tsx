@@ -41,10 +41,10 @@ export function PhotosStep({ tools, frame, shown }: { tools: Tools; frame: Frame
       <>
         <Steps at={1} />
         {has && (
-          <ul className="card list">
+          <ul className="list">
             {delivery.pages.map((page, i) => (
               <li key={page.photoId}>
-                <div className="with-icon"><FileCheck aria-hidden size={24} className="done" />
+                <div className="with-icon"><span className="check"><FileCheck aria-hidden size={15} strokeWidth={2.2} /></span>
                   <div><strong>Page {i + 1}</strong><span>{photoPlace(shown, page.photoId)}</span></div>
                 </div>
                 <button aria-label={`Retake page ${i + 1}`} onClick={() => setCamera({ replaces: page.photoId })}>Retake</button>

@@ -24,8 +24,8 @@ export function WaitingNotice({ always = false }: { always?: boolean }) {
       <div className="notice offline" role="status">
         <WifiOff aria-hidden size={22} />
         <p>
-          <strong>Offline. Saving to this device.</strong>
-          {deliveries > 0 && <> {waitingText(deliveries)}{oldest && Date.now() - Date.parse(oldest) > DAY / 24 && `, oldest from ${ago(oldest)}`}.</>}
+          <strong>Offline · Saving to this device</strong>
+          {deliveries > 0 && <><br />{waitingText(deliveries)}{oldest && Date.now() - Date.parse(oldest) > DAY / 24 && `, oldest from ${ago(oldest)}`}.</>}
           {old && <> Show this to a manager.</>}
         </p>
       </div>

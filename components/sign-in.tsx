@@ -1,6 +1,9 @@
 'use client'
+import { Check } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { save } from '@/lib/device/person'
+import { OPEN_DELIVERY_IDLE_SECONDS, SHARED_DEVICE_IDLE_SECONDS } from '@/lib/idle'
+import { initialsOf } from '@/lib/initials'
 import { send } from '@/lib/send'
 
 // A full page load, so nothing from an earlier sign-in stays in the browser's memory.
@@ -62,38 +65,43 @@ export function PinPad({ people }: { people: { id: string; name: string }[] }) {
 
   if (!person) {
     return (
-      <div className="stack">
-        <h2>Tap your name</h2>
+      <>
+        <div className="heading"><h1>Who is signing in?</h1><p>Tap your name, then enter your PIN.</p></div>
         <div className="names">
           {people.map((p) => (
-            <button key={p.id} onClick={() => setPerson(p)}>{p.name}</button>
+            <button key={p.id} className="tile" onClick={() => setPerson(p)}>
+              <span className="initials" aria-hidden>{initialsOf(p.name)}</span>{p.name}
+            </button>
           ))}
         </div>
-      </div>
+      </>
     )
   }
 
   return (
-    <div className="stack center">
-      <h2>{person.name}, enter your PIN</h2>
+    <>
+      <h1 className="hidden-text">Enter the PIN for {person.name}</h1>
+      <div className="chosen">
+        <span className="initials" aria-hidden>{initialsOf(person.name)}<i><Check size={12} strokeWidth={3} /></i></span>
+        <strong>{person.name}</strong>
+        <button disabled={busy} onClick={() => { setPerson(null); setPin(''); setError(null) }}>Not you?</button>
+      </div>
+      <p className="center">Enter your PIN</p>
       <p className="dots" role="status" aria-label={`${pin.length} of 4 digits entered`}>
         {[0, 1, 2, 3].map((i) => <span key={i} className={i < pin.length ? 'full' : ''} />)}
       </p>
-      {error && <p role="alert" className="error">{error}</p>}
+      {error && <p role="alert" className="error center">{error}</p>}
       <div className="pad">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
           <button key={d} disabled={busy} onClick={() => press(d)}>{d}</button>
         ))}
-        <button
-          className="quiet"
-          disabled={busy}
-          onClick={() => { setPerson(null); setPin(''); setError(null) }}
-        >
-          Back
-        </button>
+        <button className="quiet" disabled={busy} onClick={() => setPin('')}>Clear</button>
         <button disabled={busy} onClick={() => press('0')}>0</button>
         <button className="quiet" disabled={busy} onClick={() => setPin(pin.slice(0, -1))}>Delete</button>
       </div>
-    </div>
+      <p className="note center">
+        Signs you out after {SHARED_DEVICE_IDLE_SECONDS / 60} minutes without a tap, or {OPEN_DELIVERY_IDLE_SECONDS / 60} with a delivery open.
+      </p>
+    </>
   )
 }

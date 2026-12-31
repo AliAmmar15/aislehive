@@ -1,4 +1,5 @@
 'use client'
+import { TriangleAlert } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { moneyInNote, NO_MONEY_IN_NOTES } from '@/lib/deliveries'
 import { canManage } from '@/lib/delivery-types'
@@ -34,13 +35,14 @@ export function PhotoPage({ tools, frame, shown, photoId }: { tools: Tools; fram
     children: (
       <>
         {state === 'failed' ? (
-          <section className="card" role="alert">
+          <section className="panel trouble" role="alert">
+            <TriangleAlert aria-hidden size={28} />
             <h2>Couldn’t open this photo</h2>
             <p>It needs a signal and your own login. If this keeps happening, ask for a new photo.</p>
-            <button onClick={() => { setState('loading'); setTries(tries + 1) }}>Try again</button>
+            <button className="primary" onClick={() => { setState('loading'); setTries(tries + 1) }}>Try again</button>
           </section>
         ) : (
-          <button className="photo" aria-label={large ? 'Make the photo smaller' : 'Make the photo larger'} onClick={() => setLarge(!large)}>
+          <button className="photo slides-up" aria-label={large ? 'Make the photo smaller' : 'Make the photo larger'} onClick={() => setLarge(!large)}>
             {state === 'loading' && <span role="status">Opening the photo…</span>}
             <img key={tries} className={large ? 'large' : ''} src={`/api/photos/${photoId}`} alt={page ? 'The vendor’s invoice' : 'The problem that was photographed'} onLoad={() => setState('shown')} onError={() => setState('failed')} />
           </button>

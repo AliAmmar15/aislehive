@@ -1,7 +1,8 @@
 'use client'
-import { ChevronLeft, Users } from 'lucide-react'
+import { ChevronLeft, TriangleAlert, Users } from 'lucide-react'
 import { useEffect } from 'react'
 import { WaitingNotice } from '@/components/device-work'
+import { Meter } from '@/components/meter'
 import { reloadWhenBack } from '@/lib/device/signal'
 
 export function Back({ onClick, label = 'Back' }: { onClick: () => void; label?: string }) {
@@ -13,7 +14,7 @@ export function Steps({ at }: { at: number }) {
   return (
     <div className="progress">
       <span>Step {at} of 4: {names[at - 1]}</span>
-      <div aria-hidden>{names.map((name, i) => <i key={name} className={i < at ? 'reached' : ''} />)}</div>
+      <Meter part={at} whole={4} />
     </div>
   )
 }
@@ -25,11 +26,11 @@ export function Counting({ names: people }: { names: string[] }) {
   return <p className="counting" role="status"><Users aria-hidden size={18} />{who} counting this now</p>
 }
 
-/** Grey shapes in the layout of the finished list. */
-export function Shapes() {
+/** Pale shapes in the layout of the finished screen. The corner is cut only for someone who will get an arrow. */
+export function Shapes({ detail, arrow }: { detail?: boolean; arrow?: boolean }) {
   return (
     <div className="shapes" role="status" aria-label="Loading">
-      <i className="shape-button" />
+      {detail ? <div className={arrow ? 'shape-card notched' : 'shape-card'}>{arrow && <i />}</div> : <i className="shape-button" />}
       {[0, 1, 2].map((n) => <i key={n} />)}
     </div>
   )
@@ -47,10 +48,11 @@ const messages = {
 export function Trouble({ kind, retry }: { kind: keyof typeof messages; retry: () => unknown }) {
   const [title, text] = messages[kind]
   return (
-    <section className="card" role="alert">
+    <section className="panel trouble" role="alert">
+      <TriangleAlert aria-hidden size={28} />
       <h2>{title}</h2>
       <p>{text}</p>
-      {kind === 'signed-out' ? <a className="button pine" href="/sign-in">Sign in</a> : <button onClick={retry}>Try again</button>}
+      {kind === 'signed-out' ? <a className="button pine" href="/sign-in">Sign in</a> : <button className="primary" onClick={retry}>Try again</button>}
     </section>
   )
 }
@@ -58,8 +60,8 @@ export function NoSignal() {
   useEffect(reloadWhenBack, [])
   return (
     <main className="sign-in">
-      <h1>No signal</h1>
       <WaitingNotice always />
+      <h1>No signal</h1>
       <p>Signing in needs a signal. This opens by itself when the signal is back. Anything already saved on this device is safe.</p>
       <button className="primary" onClick={() => window.location.reload()}>Try again</button>
     </main>

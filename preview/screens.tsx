@@ -1,17 +1,20 @@
-import { ArrowUpRight, Bell, Check, ChevronDown, CircleCheck, Clock, PencilLine, Send } from 'lucide-react'
+import { ArrowUpRight, Bell, Check, ChevronDown, Clock, PencilLine, Send, TriangleAlert, WifiOff } from 'lucide-react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { BackButton } from '@/components/back-button'
 import { Badge, Confidence } from '@/components/badges'
+import { Meter } from '@/components/meter'
+import { NotchedCard } from '@/components/notched'
+import { SalesChart } from '@/components/sales-chart'
 import { Shell } from '@/components/shell'
-import { dollars } from '@/lib/money'
+import { dollars, wholeDollars } from '@/lib/money'
 import { menuFor, tabsFor } from '@/lib/roles'
 import { AskBox } from './ask-box'
 import { DeliveryDrawing, InvoicePaper, InvoiceThumb } from './papers'
 import {
-  type Claim, claims, claimSource, dayName, estimate, invoices, openCents, openClaims,
-  priceChanges, recoveredCents, type StockItem, stockItems, todayName,
+  type Claim, claimedCents, claims, claimSource, dayName, estimate, invoices, openCents, openClaims,
+  priceChanges, recoveredCents, salesDays, type StockItem, stockItems, todayName,
 } from './records'
 import { SampleButtons } from './sample-button'
 import type { Viewer } from './viewer'
@@ -50,107 +53,164 @@ function SourceLinks({ viewer, sources }: { viewer: Viewer; sources: { record: s
 /** Approving money needs the amount on screen, and a PIN never shows one. */
 function ApproveButtons({ viewer, label }: { viewer: Viewer; label: string }) {
   if (!viewer.canSeeCosts) return <p>Use your own login to see the amount and approve.</p>
-  return <SampleButtons buttons={[{ label, look: 'mint' }, { label: 'Edit', look: 'outline' }]} />
+  return <SampleButtons buttons={[{ label, look: 'mint' }, { label: 'Edit' }]} />
+}
+
+const Done = () => <span className="check"><Check aria-hidden size={15} strokeWidth={3} /></span>
+
+/** Recovered against everything claimed, with the numbers written out. */
+function Recovered() {
+  return (
+    <div className="progress">
+      <span>{dollars(recoveredCents)} recovered of {dollars(claimedCents)} claimed</span>
+      <Meter part={recoveredCents} whole={claimedCents} />
+    </div>
+  )
 }
 
 export function Dashboard({ viewer }: { viewer: Viewer }) {
-  const cards: ReactNode[] = []
-  if (viewer.canApprove && !viewer.caughtUp) {
+  const office = viewer.role !== 'team_member'
+  const needs: ReactNode[] = []
+  let approval: ReactNode = null
+  if (viewer.canApprove && !viewer.caughtUp && !viewer.canSeeCosts) {
+    // A shared device says only that something is waiting, with nothing about what it is.
+    approval = (
+      <section className="approval pine-card">
+        <div className="stack-small">
+          <Badge kind="approval" />
+          <h2>Something needs your approval. Sign in with your own login to see it.</h2>
+        </div>
+      </section>
+    )
+  } else if (viewer.canApprove && !viewer.caughtUp) {
     const { invoice, line, amountCents } = claimSource(draft)
-    cards.push(
-      <section key="claim" className="approval">
-        <div className="approval-text">
+    approval = (
+      <NotchedCard className="approval pine-card" proof={{ name: `Open proof for the ${line.item} shortage`, href: viewer.link(`record/${draft.id}`) }}>
+        <div className="approval-text beside-notch">
           <Badge kind="approval" />
           <h2>
-            {line.item} was <Proof viewer={viewer} record={draft.id}>{plural(draft.quantity, line.unit)}</Proof> short.{' '}
-            {viewer.canSeeCosts ? <><Proof viewer={viewer} record={draft.invoiceId}>{dollars(amountCents)}</Proof> claim ready.</> : 'A claim is ready.'}
+            {line.item} was {plural(draft.quantity, line.unit)} short. {dollars(amountCents)} claim ready.
           </h2>
         </div>
         <Link className="approval-photo" href={viewer.link(`record/${invoice.id}`)} prefetch={false}><InvoiceThumb invoice={invoice} /></Link>
         <ApproveButtons viewer={viewer} label="Approve" />
-      </section>,
+      </NotchedCard>
     )
   }
   if (viewer.canOpen('review')) {
-    const count = <Proof viewer={viewer} record="price-changes">{plural(priceChanges.length, viewer.canSeeCosts ? 'item' : 'shelf price')}</Proof>
-    cards.push(
+    needs.push(
       <section key="prices" className="panel amber">
-        <Badge kind="review" />
-        <h2>{viewer.canSeeCosts ? <>Cost went up on {count}. New shelf prices are ready to review.</> : <>{count} are ready to review.</>}</h2>
-        <div className="actions">
-          <Link className="button pine" href={viewer.link('record/price-changes')} prefetch={false}>Review</Link>
-        </div>
+        <div className="stack-small"><Badge kind="review" /><h2>{viewer.canSeeCosts ? `Cost went up on ${plural(priceChanges.length, 'item')}.` : `${plural(priceChanges.length, 'shelf price')} to review.`}</h2></div>
+        <div className="actions"><Link className="button" href={viewer.link('record/price-changes')} prefetch={false}>Review</Link></div>
       </section>,
     )
   }
   if (viewer.canOpen('inventory')) {
-    cards.push(
+    needs.push(
       <section key="milk" className="panel suggested">
-        <Badge kind="suggested" />
-        <h2><Proof viewer={viewer} record="stock-milk">Milk</Proof> may run out {milkNow.runsOut}. Count it to be sure.</h2>
-        <SampleButtons buttons={[{ label: 'Start count' }]} />
+        <div className="stack-small"><Badge kind="suggested" /><h2><Proof viewer={viewer} record="stock-milk">Milk</Proof> may run out {milkNow.runsOut}.</h2></div>
+        <SampleButtons buttons={[{ label: 'Count' }]} />
       </section>,
     )
   }
   for (const item of stockItems.filter((i) => i.recountAskedOf === viewer.firstName)) {
-    cards.push(
+    needs.push(
       <section key={item.id} className="panel suggested">
-        <Badge kind="count" label="Asked of you" />
-        <h2>Please recount <Proof viewer={viewer} record={`stock-${item.id}`}>{item.name}</Proof>.</h2>
+        <div className="stack-small"><Badge kind="count" label="Asked of you" /><h2>Please recount {item.name}.</h2><Proof viewer={viewer} record={`stock-${item.id}`}>Last count</Proof></div>
         <SampleButtons buttons={[{ label: 'Start recount' }]} />
       </section>,
     )
   }
-
-  const office = viewer.role !== 'team_member'
-  const noApprovals = office && (viewer.caughtUp || !viewer.canApprove)
-  const needs = cards.length ? `${words[cards.length]} ${cards.length === 1 ? 'thing needs' : 'things need'} you today.` : 'Nothing needs you right now.'
-
-  return (
+  const count = needs.length + (approval ? 1 : 0)
+  const summary = count ? `${words[count]} ${count === 1 ? 'thing needs' : 'things need'} you today.` : 'All caught up today.'
+  const frame = (subtitle: ReactNode, children: ReactNode, banner?: ReactNode) => (
     <Shell
-      person={person(viewer)} slug="" linkTo={linkTo(viewer)} dark={viewer.dark}
-      day={`${todayName} morning`} title={`Good morning, ${viewer.firstName}.`} subtitle={needs}
+      person={person(viewer)} slug="" linkTo={linkTo(viewer)} dark={viewer.dark} banner={banner}
+      day={`${todayName} morning`} title={`Good morning, ${viewer.firstName}.`} subtitle={subtitle}
       action={
-        <a className="bell" href="#today" aria-label={needs}>
-          <Bell aria-hidden size={22} />{cards.length > 0 && <i />}
+        <a className="bell" href="#today" aria-label={typeof subtitle === 'string' ? subtitle : 'Alerts'}>
+          <Bell aria-hidden size={22} strokeWidth={1.75} />{count > 0 && !viewer.state && <i />}
         </a>
       }
-    >
-      <div className={office ? 'columns' : ''}>
-        <div className="stack" id="today">
-          {noApprovals && (
-            <section className="panel calm">
-              <CircleCheck aria-hidden size={26} />
-              <div><h2>You’re all caught up</h2><p>No approvals are waiting.</p></div>
-            </section>
-          )}
-          {cards}
-        </div>
-        {office && (
-          <div className="stack">
-            <section className="panel">
-              <h2>Handled for you</h2>
-              <ul className="rows">
-                <li><CircleCheck aria-hidden className="done" size={22} /><span>Filed <Proof viewer={viewer} record="filed">{plural(filedToday.length, 'invoice')}</Proof></span></li>
-                {viewer.canOpen('inventory') && stockItems.filter((i) => i.recountAskedOf).map((item) => (
-                  <li key={item.id}><CircleCheck aria-hidden className="done" size={22} /><span>Asked {item.recountAskedOf} to recount <Proof viewer={viewer} record={`stock-${item.id}`}>yogurt</Proof></span></li>
-                ))}
-              </ul>
-            </section>
-            <section className="panel">
-              <h2>Open credits{viewer.canSeeCosts && ` · ${dollars(openCents)}`}</h2>
-              <ClaimRows viewer={viewer} list={openClaims} />
-              {viewer.canSeeCosts && <p className="recovered">{dollars(recoveredCents)} recovered</p>}
-            </section>
-            <section className="panel ask-panel">
-              <h2>Ask AisleHive</h2>
-              <AskBox />
-            </section>
-          </div>
-        )}
-      </div>
-    </Shell>
+    >{children}</Shell>
   )
+  if (viewer.state === 'loading') {
+    return frame('Getting today’s news…', (
+      <div className="shapes" role="status" aria-label="Loading">
+        <div className={viewer.canApprove ? 'shape-card notched' : 'shape-card'}>{viewer.canApprove && <i />}</div>
+        <div className="pair"><i /><i /></div>
+        <i /><i />
+      </div>
+    ))
+  }
+  if (viewer.state === 'error') {
+    return frame('Something needs another try.', (
+      <section className="panel trouble" role="alert">
+        <TriangleAlert aria-hidden size={28} />
+        <h2>Couldn’t load today’s cards</h2>
+        <p>The app couldn’t reach its records. Nothing was changed.</p>
+        <SampleButtons buttons={[{ label: 'Try again', look: 'primary' }]} />
+      </section>
+    ))
+  }
+  if (viewer.state === 'offline') {
+    return frame('Working offline.', (
+      <section className="panel amber">
+        <Badge kind="waiting" />
+        <h2>1 delivery saved on this device</h2>
+        <p>It uploads by itself when the signal is back.</p>
+        <SampleButtons buttons={[{ label: 'Try now' }]} />
+      </section>
+    ), <div className="notice offline" role="status"><WifiOff aria-hidden size={22} /><p><strong>Offline · Saving to this device</strong><br />1 delivery waiting to upload.</p></div>)
+  }
+
+  return frame(summary, (
+    <div className={office ? 'columns' : ''}>
+      <div className="stack" id="today">
+        {office && !approval && (
+          <section className="panel suggested empty">
+            <span className="check"><Check aria-hidden size={26} strokeWidth={3} /></span>
+            <h2>All clear, {viewer.firstName}.</h2>
+            <p>No approvals are waiting.</p>
+          </section>
+        )}
+        {approval}
+        {needs.length > 0 && <div className="pair">{needs}</div>}
+      </div>
+      {office && (
+        <div className="stack beside">
+          {viewer.canSeeCosts && (
+            <NotchedCard className="panel suggested" proof={{ name: 'Open sales for the last seven days', href: viewer.link('record/sales-week') }}>
+              <div className="beside-notch"><h2>Sales today</h2><p className="metric">{wholeDollars(salesDays.at(-1)!.cents)}</p></div>
+              <SalesChart days={salesDays} />
+            </NotchedCard>
+          )}
+          <NotchedCard className="panel amber" proof={{ name: 'Open credits', href: viewer.link('invoices/credits') }}>
+            <div className="beside-notch">
+              <h2>Open credits</h2>
+              <p className="metric">{viewer.canSeeCosts && `${dollars(openCents)} `}<small>{plural(openClaims.length, 'open claim')}</small></p>
+            </div>
+            {viewer.canSeeCosts && <Recovered />}
+          </NotchedCard>
+          <section className="panel ask-panel">
+            <h2>Ask AisleHive</h2>
+            <AskBox />
+          </section>
+        </div>
+      )}
+      {office && (
+        <section className="stack">
+          <h2 className="section-title">Handled for you</h2>
+          <ul className="handled">
+            <li><Done /><span>Filed <Proof viewer={viewer} record="filed">{plural(filedToday.length, 'invoice')}</Proof></span></li>
+            {viewer.canOpen('inventory') && stockItems.filter((i) => i.recountAskedOf).map((item) => (
+              <li key={item.id}><Done /><span>Asked {item.recountAskedOf} to recount <Proof viewer={viewer} record={`stock-${item.id}`}>yogurt</Proof></span></li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  ))
 }
 
 function ClaimRows({ viewer, list }: { viewer: Viewer; list: Claim[] }) {
@@ -188,7 +248,7 @@ function Proofs({ viewer, claim }: { viewer: Viewer; claim: Claim }) {
   const { invoice } = claimSource(claim)
   return (
     <div className="proofs">
-      <Link href={viewer.link(`record/${invoice.id}`)} prefetch={false}><InvoiceThumb invoice={invoice} /><span>Invoice {invoice.number}</span></Link>
+      {viewer.canSeeCosts && <Link href={viewer.link(`record/${invoice.id}`)} prefetch={false}><InvoiceThumb invoice={invoice} /><span>Invoice {invoice.number}</span></Link>}
       <Link href={viewer.link(`record/${claim.id}`)} prefetch={false}><DeliveryDrawing claim={claim} /><span>Delivery drawing</span></Link>
     </div>
   )
@@ -199,30 +259,28 @@ export function Credits({ viewer }: { viewer: Viewer }) {
   return (
     <Shell
       person={person(viewer)} slug="invoices/credits" linkTo={linkTo(viewer)} dark={viewer.dark}
-      title="Credits & claims" back={<BackButton fallback={viewer.link('invoices')} />}
+      title="Credits" subtitle={viewer.canSeeCosts ? `${dollars(openCents)} open · ${plural(openClaims.length, 'claim')}` : plural(openClaims.length, 'open claim')}
+      back={<BackButton fallback={viewer.link('invoices')} />}
     >
-      {viewer.canSeeCosts
-        ? <dl className="totals">
-            <div><dd>{dollars(openCents)}</dd><dt>open</dt></div>
-            <div><dd>{dollars(recoveredCents)}</dd><dt>recovered</dt></div>
-          </dl>
-        : <p className="note">Amounts are hidden with a PIN. Use your own login to see them.</p>}
+      {!viewer.canSeeCosts && <p className="note">Amounts are hidden with a PIN. Use your own login to see them.</p>}
       {featured && (
-        <section className="approval">
-          <div className="approval-text">
+        <NotchedCard className="approval pine-card" proof={{ name: `Open claim #${featured.number}`, href: viewer.link(`record/${featured.id}`) }}>
+          <div className="approval-text beside-notch">
             <Badge kind="approval" label="Draft · Needs approval" />
             <h2>{claimSource(featured).invoice.vendor} · Claim #{featured.number}</h2>
-            <p>{featured.item} · {claimText(featured)}{viewer.canSeeCosts && <> <Proof viewer={viewer} record={featured.invoiceId}>{dollars(claimSource(featured).amountCents)}</Proof></>}</p>
+            {viewer.canSeeCosts && <strong className="metric">{dollars(claimSource(featured).amountCents)}</strong>}
+            <p>{featured.item} · {claimText(featured)}</p>
           </div>
           <Proofs viewer={viewer} claim={featured} />
           <Steps claim={featured} />
           <ApproveButtons viewer={viewer} label="Approve & send" />
-        </section>
+        </NotchedCard>
       )}
       <section className="stack">
         <h2 className="section-title">{featured ? 'Other credits' : 'All credits'}</h2>
         <ClaimRows viewer={viewer} list={claims.filter((c) => c !== featured)} />
       </section>
+      {viewer.canSeeCosts && <Recovered />}
     </Shell>
   )
 }
@@ -238,7 +296,7 @@ export function Ask({ viewer }: { viewer: Viewer }) {
   const claimSources = openClaims.map((c) => ({ record: c.id, label: `${claimSource(c).invoice.vendor} claim #${c.number}` }))
   const milkSources = [
     { record: 'sales-milk', label: 'Register sales' },
-    { record: milk.deliveredSinceCount!.invoiceId, label: 'Last delivery' },
+    { record: `delivery-${milk.deliveredSinceCount!.invoiceId}`, label: 'Last delivery' },
     { record: 'stock-milk', label: 'Last count' },
   ]
   return (
@@ -304,15 +362,18 @@ export function Inventory({ viewer, show }: { viewer: Viewer; show?: string }) {
         ))}
       </nav>
       {urgent && now && (
-        <section className="panel suggested">
-          <Badge kind="count" />
-          <h2>{urgent.name}</h2>
-          <p><Proof viewer={viewer} record={`stock-${urgent.id}`}>About {plural(now.units, urgent.unit)}</Proof> May run out {now.runsOut}.</p>
-          <p className="meta"><Confidence level={now.confidence} /> · {counted(urgent)}</p>
-          <SampleButtons buttons={[{ label: 'Quick count', look: 'pine' }, { label: 'Log waste', look: 'outline' }]} />
-        </section>
+        <NotchedCard className="pine-card" proof={{ name: `Open how the ${urgent.name} estimate was worked out`, href: viewer.link(`record/stock-${urgent.id}`) }}>
+          <div className="beside-notch">
+            <Badge kind="count" />
+            <h2>{urgent.name}</h2>
+            <strong className="metric">About {plural(now.units, urgent.unit)}</strong>
+            <p>May run out {now.runsOut}.</p>
+            <p className="meta"><Confidence level={now.confidence} /> · {counted(urgent)}</p>
+          </div>
+          <SampleButtons buttons={[{ label: 'Quick count', look: 'mint' }, { label: 'Log waste' }]} />
+        </NotchedCard>
       )}
-      <div className="panel stock">
+      <div className="stock">
         {rows.map((item) => {
           const stock = estimate(item)
           return (
@@ -324,7 +385,7 @@ export function Inventory({ viewer, show }: { viewer: Viewer; show?: string }) {
                 <ChevronDown aria-hidden size={20} />
               </summary>
               {stock && <p><Proof viewer={viewer} record={`stock-${item.id}`}>See how this was worked out</Proof></p>}
-              <SampleButtons buttons={[{ label: 'Quick count', look: 'pine' }, { label: 'Log waste', look: 'outline' }]} />
+              <SampleButtons buttons={[{ label: 'Quick count', look: 'pine' }, { label: 'Log waste' }]} />
             </details>
           )
         })}
@@ -338,7 +399,7 @@ export function OtherTab({ viewer, slug }: { viewer: Viewer; slug: string }) {
   if (slug === 'more' && more.length) {
     return (
       <Shell person={person(viewer)} slug="more" title="More" linkTo={linkTo(viewer)} dark={viewer.dark}>
-        <ul className="card list">
+        <ul className="list">
           {more.map((tab) => <li key={tab.slug}><Link href={viewer.link(tab.slug)} prefetch={false}>{tab.name}</Link></li>)}
         </ul>
       </Shell>
@@ -349,7 +410,7 @@ export function OtherTab({ viewer, slug }: { viewer: Viewer; slug: string }) {
   return (
     <Shell person={person(viewer)} slug={slug} title={tab.name} linkTo={linkTo(viewer)} dark={viewer.dark}>
       {slug === 'invoices' && (
-        <ul className="card list"><li><Link href={viewer.link('invoices/credits')} prefetch={false}>Credits & claims</Link></li></ul>
+        <ul className="list"><li><Link href={viewer.link('invoices/credits')} prefetch={false}>Credits</Link></li></ul>
       )}
       <div className="card"><p>{tab.purpose}</p><p className="note">No sample for this tab yet.</p></div>
     </Shell>
@@ -370,14 +431,37 @@ export function SourceRecord({ viewer, id }: { viewer: Viewer; id: string }) {
   }
 
   const invoice = invoices.find((i) => i.id === id)
-  if (invoice) return show('invoices', 'invoices', `Invoice ${invoice.number}`, <InvoicePaper invoice={invoice} showCosts={viewer.canSeeCosts} />)
+  // An invoice shows costs, so a PIN never opens one, not even with the amounts removed.
+  if (invoice && !viewer.canSeeCosts) notFound()
+  if (invoice) return show('invoices', 'invoices', `Invoice ${invoice.number}`, <InvoicePaper invoice={invoice} />)
 
   if (id === 'filed') {
     return show('invoices', 'invoices', 'Filed today', (
-      <ul className="card list">
-        {filedToday.map((i) => <li key={i.id}><Link href={viewer.link(`record/${i.id}`)} prefetch={false}>{i.vendor} · Invoice {i.number}</Link></li>)}
+      <ul className="list">
+        {filedToday.map((i) => <li key={i.id}>{viewer.canSeeCosts ? <Link href={viewer.link(`record/${i.id}`)} prefetch={false}>{i.vendor} · Invoice {i.number}</Link> : <strong>{i.vendor} · Invoice {i.number}</strong>}</li>)}
       </ul>
     ))
+  }
+
+  if (id === 'sales-week' && viewer.canSeeCosts) {
+    return show('sales', 'sales', 'Sales, last seven days', (
+      <section className="card">
+        <table>
+          <tbody>{[...salesDays].reverse().map(({ day, cents }, i) => <tr key={day}><td>{i ? day : `Today, ${day}`}</td><td>{wholeDollars(cents)}</td></tr>)}</tbody>
+        </table>
+      </section>
+    ), 'From the register')
+  }
+  const delivered = invoices.find((i) => id === `delivery-${i.id}`)
+  if (delivered) {
+    return show('invoices', 'invoices', `Delivery from ${delivered.vendor}`, (
+      <section className="card">
+        <table>
+          <thead><tr><th>Item</th><th>Delivered</th></tr></thead>
+          <tbody>{delivered.lines.map((l) => <tr key={l.item}><td>{l.item}</td><td>{l.quantity}</td></tr>)}</tbody>
+        </table>
+      </section>
+    ), `Delivered ${dayName(delivered.daysAgo)}`)
   }
 
   const claim = claims.find((c) => c.id === id)
@@ -391,7 +475,7 @@ export function SourceRecord({ viewer, id }: { viewer: Viewer; id: string }) {
           {viewer.canSeeCosts && <p>{claim.quantity} × {dollars(line.unitCostCents)} = <b>{dollars(amountCents)}</b></p>}
           <div className="delivery"><DeliveryDrawing claim={claim} /></div>
         </section>
-        <InvoicePaper invoice={bill} showCosts={viewer.canSeeCosts} />
+        {viewer.canSeeCosts && <InvoicePaper invoice={bill} />}
       </>
     ), bill.vendor)
   }

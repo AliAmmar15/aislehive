@@ -1,7 +1,7 @@
 import { dollars } from '@/lib/money'
 import { type Claim, claimSource, dayName, type Invoice } from './records'
 
-/** A small drawing of an invoice. It carries no amounts, so anyone may see it. */
+/** A small drawing of an invoice. Never show it with a PIN or to a team member. */
 export function InvoiceThumb({ invoice }: { invoice: Invoice }) {
   return (
     <svg viewBox="0 0 160 104" preserveAspectRatio="xMidYMin slice" role="img" aria-label={`Sample invoice ${invoice.number} from ${invoice.vendor}`}>
@@ -55,23 +55,24 @@ export function DeliveryDrawing({ claim }: { claim: Claim }) {
   )
 }
 
-export function InvoicePaper({ invoice, showCosts }: { invoice: Invoice; showCosts: boolean }) {
+/** Shows costs, so only for someone who may see them. */
+export function InvoicePaper({ invoice }: { invoice: Invoice }) {
   const total = invoice.lines.reduce((sum, l) => sum + l.quantity * l.unitCostCents, 0)
   return (
     <article className="paper">
       <h2>{invoice.vendor}</h2>
       <p>Invoice {invoice.number} · Delivered {dayName(invoice.daysAgo)}</p>
       <table>
-        <thead><tr><th>Item</th><th>Billed</th>{showCosts && <><th>Each</th><th>Total</th></>}</tr></thead>
+        <thead><tr><th>Item</th><th>Billed</th><th>Each</th><th>Total</th></tr></thead>
         <tbody>
           {invoice.lines.map((l) => (
             <tr key={l.item}>
               <td>{l.item}</td><td>{l.quantity}</td>
-              {showCosts && <><td>{dollars(l.unitCostCents)}</td><td>{dollars(l.quantity * l.unitCostCents)}</td></>}
+              <td>{dollars(l.unitCostCents)}</td><td>{dollars(l.quantity * l.unitCostCents)}</td>
             </tr>
           ))}
         </tbody>
-        {showCosts && <tfoot><tr><td colSpan={3}>Total</td><td>{dollars(total)}</td></tr></tfoot>}
+        <tfoot><tr><td colSpan={3}>Total</td><td>{dollars(total)}</td></tr></tfoot>
       </table>
       <p className="paper-mark">Made-up sample</p>
     </article>

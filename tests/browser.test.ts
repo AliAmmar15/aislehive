@@ -1,130 +1,8 @@
 import assert from 'node:assert/strict'
-import { cp, mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import path from 'node:path'
-import { after, before, test } from 'node:test'
-import { type Browser, type BrowserContext, chromium, type Page } from 'playwright-core'
+import { test } from 'node:test'
 import { sampleLines, sampleVendor } from '../samples/invoice-20-lines.ts'
-import type { Role } from '../scripts/database.ts'
-import { chrome, madeUpDatabase, startWeakLink, startWeb } from './setup.ts'
-
-// Uses the real screens in Chrome, with a pretend camera pointed at the made-up invoice.
-const skip = chrome ? false : 'Chrome isn’t installed. Install it or set CHROME_PATH.'
-const shots = process.env.SCREENSHOTS
-
-let db: Awaited<ReturnType<typeof madeUpDatabase>>
-let web: Awaited<ReturnType<typeof startWeb>>
-let clear: Browser, blurry: Browser
-let folder: string
-
-before(async () => {
-  if (skip) return
-  folder = await mkdtemp(path.join(tmpdir(), 'aislehive-camera-'))
-  const root = path.join(import.meta.dirname, '..')
-  const open = async (picture: string, name: string) => {
-    const video = path.join(folder, `${name}.mjpeg`)
-    await cp(path.join(root, picture), video)
-    return chromium.launch({
-      executablePath: chrome,
-      args: ['--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${video}`, ...(process.getuid?.() === 0 ? ['--no-sandbox'] : [])],
-    })
-  }
-  ;[db, clear, blurry] = await Promise.all([
-    madeUpDatabase(), open('samples/invoice-20-lines.jpg', 'clear'), open('tests/blurry-invoice.jpg', 'blurry'),
-  ])
-  web = await startWeb(db.appUrl)
-})
-after(async () => {
-  if (skip) return
-  await Promise.all([clear?.close(), blurry?.close(), web?.stop()])
-  await db?.stop()
-  await rm(folder, { recursive: true, force: true })
-})
-
-async function phone(options: { store?: string; camera?: boolean; browser?: Browser } = {}) {
-  const context = await (options.browser ?? clear).newContext({
-    viewport: { width: 390, height: 800 }, deviceScaleFactor: 2, permissions: options.camera === false ? [] : ['camera'],
-  })
-  context.setDefaultTimeout(60_000)
-  if (options.store) {
-    await context.addCookies([{ name: 'aislehive_device', value: db.deviceTokens[options.store], url: web.site, httpOnly: true }])
-  }
-  const page = await context.newPage()
-  page.on('pageerror', (error) => assert.fail(error))
-  return { context, page }
-}
-async function pin(page: Page, store: string, role: Role, alreadyThere = false) {
-  const person = db.person(store, role)
-  if (!alreadyThere) await page.goto(`${web.site}/sign-in`)
-  await page.getByRole('button', { name: person.name }).click()
-  for (const digit of person.pin) await page.getByRole('button', { name: digit, exact: true }).click()
-  await page.getByRole('heading', { name: 'Dashboard' }).waitFor()
-}
-async function ownLogin(page: Page, store: string, role: Role) {
-  const person = db.person(store, role)
-  await page.goto(`${web.site}/sign-in?own`)
-  await page.getByLabel('Email').fill(person.email)
-  await page.getByLabel('Password').fill(person.password)
-  await page.getByRole('button', { name: 'Sign in' }).click()
-  await page.getByRole('heading', { name: 'Dashboard' }).waitFor()
-}
-const shot = async (page: Page, name: string) => {
-  if (shots) await page.screenshot({ path: path.join(shots, `${name}.png`) })
-}
-/** Opens Deliveries and waits until this device can open it without a signal. */
-async function openDeliveries(page: Page, site = web.site) {
-  await page.goto(`${site}/deliveries`)
-  await page.getByRole('button', { name: 'Start a delivery' }).waitFor()
-  await page.waitForFunction(async () => {
-    const files = await caches.open('aislehive-files-1')
-    const loaded = performance.getEntriesByType('resource').map((r) => r.name).filter((url) => url.includes('/_next/static/'))
-    const kept = await Promise.all(['/deliveries', ...loaded].map((url) => files.match(url)))
-    return kept.every(Boolean) && localStorage.getItem('aislehive_pass')
-  })
-}
-async function begin(page: Page, vendor: string) {
-  await page.getByRole('button', { name: 'Start a delivery' }).click()
-  await page.getByRole('heading', { name: 'Who’s delivering?' }).waitFor()
-  await shot(page, '02-vendor')
-  const known = page.getByRole('button', { name: vendor, exact: true })
-  if (await known.count()) return known.click()
-  const add = page.getByRole('button', { name: 'Add a new vendor' })
-  if (await add.count()) await add.click()
-  await page.getByLabel('New vendor').fill(vendor)
-  await page.getByRole('button', { name: 'Start with this vendor' }).click()
-}
-async function takePhoto(page: Page, names: string[] = []) {
-  await page.getByRole('button', { name: 'Take photo' }).waitFor()
-  if (names[0]) await shot(page, names[0])
-  await page.getByRole('button', { name: 'Take photo' }).click()
-  await page.getByRole('button', { name: 'Use photo' }).waitFor()
-  if (names[1]) await shot(page, names[1])
-  await page.getByRole('button', { name: 'Use photo' }).click()
-  await page.locator('dialog.camera').waitFor({ state: 'detached' })
-}
-async function enterLines(page: Page, lines: typeof sampleLines) {
-  for (const [name, billed, unit] of lines) {
-    await page.getByLabel('Item').fill(name)
-    await page.getByLabel('Billed').fill(String(billed))
-    await page.getByText(unit === 'case' ? 'Case' : 'Single', { exact: true }).click()
-    await page.getByRole('button', { name: 'Add line' }).click()
-    await page.locator('ol.list strong', { hasText: name }).waitFor()
-  }
-}
-const waiting = (page: Page) => page.evaluate(() => new Promise<{ id: string; deliveryId: string; type: string }[]>((resolve) => {
-  const request = indexedDB.open('aislehive')
-  request.onsuccess = () => {
-    const all = request.result.transaction('outbox').objectStore('outbox').getAll()
-    all.onsuccess = () => { request.result.close(); resolve(all.result) }
-  }
-}))
-const uploaded = async (page: Page) => {
-  const deadline = Date.now() + 60_000
-  while ((await waiting(page)).length) {
-    if (Date.now() > deadline) throw new Error('Work never uploaded')
-    await page.waitForTimeout(100)
-  }
-}
+import { begin, blurry, db, enterLines, openDeliveries, ownLogin, phone, pin, shot, skip, takePhoto, uploaded, web } from './phone.ts'
+import { startWeakLink } from './setup.ts'
 
 test('a 20-line delivery, losing the signal halfway, on a shared device', { skip }, async () => {
   const { context, page } = await phone({ store: db.maple })
@@ -142,20 +20,25 @@ test('a 20-line delivery, losing the signal halfway, on a shared device', { skip
 
   await context.setOffline(true)
   await enterLines(page, sampleLines.slice(9))
-  await page.getByText('Offline. Saving to this device.').waitFor()
+  await page.getByText('Offline · Saving to this device').waitFor()
   await page.getByRole('button', { name: 'Next: count 20 lines' }).click()
-  await page.getByRole('heading', { name: 'Count what arrived' }).waitFor()
-  assert.equal(await page.getByText('Not counted').count(), 20, 'nothing is counted for you')
+  await page.getByText('0 of 20 counted').waitFor()
+  assert.equal(await page.getByText('Not counted').count(), 19, 'nothing is counted for you')
+  const one = page.locator('.count-card')
+  assert.equal(await one.getByLabel(/how many arrived/).inputValue(), '', 'the open item starts empty too')
   await shot(page, '07-count-offline')
 
   // The phone closes the app halfway through. It opens again without a signal, with the work still there.
-  const one = page.getByRole('listitem').filter({ hasText: sampleLines[0][0] })
-  await one.getByRole('button', { name: /^All here/ }).click()
+  await one.getByLabel(/how many arrived/).fill('11')
   await one.getByRole('button', { name: /^One less/ }).click()
-  await one.getByRole('button', { name: /^One less/ }).click()
-  await page.getByText('19 of 20 left to count').waitFor()
+  await one.getByText('Save 10 · 2 short').waitFor()
+  await shot(page, '07b-short')
+  await one.getByText('Save 10 · 2 short').click()
+  await page.getByText('1 of 20 counted').waitFor()
   await page.reload()
-  await page.getByText('19 of 20 left to count').waitFor()
+  await page.getByText('1 of 20 counted').waitFor()
+  await page.getByText('Counted 10').waitFor()
+  await page.getByRole('button', { name: `Change ${sampleLines[0][0]}` }).click()
   assert.equal(await one.getByLabel(/how many arrived/).inputValue(), '10')
   await one.getByRole('button', { name: 'Add a photo, note or date' }).click()
   await one.getByRole('button', { name: 'Add a photo (optional)' }).click()
@@ -165,10 +48,13 @@ test('a 20-line delivery, losing the signal halfway, on a shared device', { skip
   await one.getByRole('button', { name: 'Save problem' }).click()
   await one.getByText('Saved.', { exact: true }).waitFor()
   await one.getByRole('button', { name: 'Done' }).click()
+  await one.getByText('Save 10 · 2 short').click()
   for (const [name] of sampleLines.slice(1)) {
     await page.getByRole('button', { name: `All here: ${name}` }).click()
+    if (name === sampleLines[7][0]) await page.getByText('8 of 20 counted').waitFor().then(() => shot(page, '08b-eight-counted'))
   }
-  await page.getByText('Every line is counted.').waitFor()
+  await page.getByRole('heading', { name: 'Every line is counted' }).waitFor()
+  await shot(page, '08c-all-counted')
   await page.getByRole('button', { name: 'Next: review' }).click()
   const finish = page.getByRole('button', { name: 'Finish delivery' })
   assert.equal(await finish.isDisabled(), true, 'the driver’s answer comes first')
@@ -438,7 +324,7 @@ test('two people on one delivery see each other and settle a different count', {
   await enterLines(a.page, sampleLines.slice(0, 2))
   await a.page.getByRole('button', { name: 'Next: count 2 lines' }).click()
   await a.page.getByRole('button', { name: `All here: ${sampleLines[0][0]}` }).click()
-  await a.page.getByText('1 of 2 left to count').waitFor()
+  await a.page.getByText('1 of 2 counted').waitFor()
   await uploaded(a.page)
 
   await b.page.reload()
@@ -446,7 +332,9 @@ test('two people on one delivery see each other and settle a different count', {
   await b.page.getByRole('button', { name: /Two Rivers Foods/ }).click()
   await b.page.getByRole('button', { name: 'Join and help count' }).click()
   await b.page.getByText('Mia is counting this now').waitFor()
+  await b.page.getByRole('button', { name: `Change ${sampleLines[0][0]}` }).click()
   await b.page.getByRole('button', { name: `One less ${sampleLines[0][0]}` }).click()
+  await b.page.getByText('Save 11 · 1 short').click()
   await b.page.getByText('Two people counted this differently. Which is right?').waitFor()
   await shot(b.page, '21-two-counts')
   await b.page.getByRole('button', { name: '12 (Mia)' }).click()
@@ -466,9 +354,11 @@ test('counting goes on after the server signs someone out, and a manager decides
   await uploaded(page)
   await db.owner.query('delete from sessions')
   await db.owner.query('update upload_passes set expires_at = now()')
+  await page.getByRole('button', { name: sampleLines[1][0] }).click()
   await page.getByRole('button', { name: `One more ${sampleLines[1][0]}` }).click()
+  await page.getByText('Save 1 · 9 short').click()
   await page.getByText('You were signed out while the signal was gone.').waitFor()
-  await page.getByText('1 of 2 left to count').waitFor()
+  await page.getByText('1 of 2 counted').waitFor()
   await uploaded(page)
   await context.close()
 
@@ -530,9 +420,11 @@ test('offline screens fit small phones and nothing sits under the bottom action'
   }
   await fits('lines', 'Enter the lines')
   await page.getByRole('button', { name: 'Next: count 2 lines' }).click()
+  await page.getByRole('button', { name: /^Milk/ }).click()
   await page.getByRole('button', { name: 'One less Milk' }).click()
-  await page.getByText('1 of 2 left to count').waitFor()
-  await fits('count', 'Count what arrived')
+  await page.getByText('Save 0 · 2 short').click()
+  await page.getByText('1 of 2 counted').waitFor()
+  await fits('count', 'Long Name Wholesale Produce and Dairy')
   await page.getByRole('button', { name: 'Next: review' }).click()
   await fits('review', 'Review and finish')
   await page.getByRole('button', { name: 'Driver already left' }).click()
