@@ -11,6 +11,8 @@ const config: NextConfig = {
     {
       source: '/:path*',
       headers: [
+        // Tells the service worker an answer is ours, not a sign-in page from a network or a tunnel.
+        { key: 'X-AisleHive', value: '1' },
         { key: 'X-Frame-Options', value: 'DENY' },
         { key: 'X-Content-Type-Options', value: 'nosniff' },
         { key: 'Referrer-Policy', value: 'same-origin' },

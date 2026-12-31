@@ -1,0 +1,23 @@
+{
+  "name": "AisleHive test site",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22-bookworm",
+  // GitHub's smallest machine. Bigger ones use up the free hours faster.
+  "hostRequirements": { "cpus": 2 },
+  "postCreateCommand": "npm ci",
+  // Runs each time the codespace starts, so the site comes back after a stop.
+  "postStartCommand": "bash .devcontainer/start.sh",
+  "postAttachCommand": "bash .devcontainer/show.sh",
+  // Forwarded ports are private unless someone changes that: only your GitHub account can open them.
+  "forwardPorts": [3000],
+  "portsAttributes": { "3000": { "label": "AisleHive test site", "onAutoForward": "notify" } },
+  "otherPortsAttributes": { "onAutoForward": "ignore" },
+  "customizations": {
+    "codespaces": { "openFiles": ["docs/test-on-a-phone.md"] },
+    "vscode": {
+      "settings": {
+        "workbench.startupEditor": "none",
+        "workbench.editorAssociations": { "*.md": "vscode.markdown.preview.editor" }
+      }
+    }
+  }
+}

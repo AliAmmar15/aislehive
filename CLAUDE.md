@@ -50,6 +50,7 @@ TypeScript, Next.js and Postgres with row-level security. These are suggestions 
 - `npm test` builds the app and runs every test. Run one file with `node --test tests/database.test.ts`.
 - `npm run typecheck` checks types.
 - `npm run demo -- --built` runs the built app. Use it to try working without a signal.
+- `.devcontainer/` runs that demo in GitHub Codespaces, for testing on a phone. Only the demo may set `DEMO_ADDRESS`, which lets the cross-site check accept that one address.
 
 Deliveries are a history of events in `lib/deliveries.ts`, used by both the server and the browser. Never change or delete an event. Work reaches the server only through `/api/upload`, locked and with an upload pass.
 

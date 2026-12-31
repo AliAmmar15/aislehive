@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { createServer as createWebServer, request as ask } from 'node:http'
 import { createServer } from 'node:net'
@@ -6,6 +7,12 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import pg from 'pg'
 import { addMadeUpStores, migrate, newSecrets, type Role, startDatabase } from '../scripts/database.ts'
+
+/** Chrome, if this computer has it. */
+export const chrome = [
+  process.env.CHROME_PATH, '/opt/pw-browsers/chromium', '/usr/bin/google-chrome', '/usr/bin/chromium',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+].find((file) => file && existsSync(file))
 
 export async function freePort() {
   const server = createServer()
@@ -16,12 +23,12 @@ export async function freePort() {
 }
 
 /** Runs the built app against a test database. */
-export async function startWeb(appUrl: string, port?: number) {
+export async function startWeb(appUrl: string, port?: number, env: Record<string, string> = {}) {
   const at = port ?? await freePort()
   const site = `http://localhost:${at}`
   const web = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-H', 'localhost', '-p', String(at)], {
     cwd: path.join(import.meta.dirname, '..'),
-    env: { ...process.env, DATABASE_URL: appUrl },
+    env: { ...process.env, DATABASE_URL: appUrl, ...env },
     stdio: ['ignore', 'ignore', 'inherit'],
   })
   const deadline = Date.now() + 90_000

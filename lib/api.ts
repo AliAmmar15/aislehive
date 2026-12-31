@@ -10,9 +10,23 @@ export const ok = (body: object = { ok: true }) =>
 
 export { isId } from './deliveries'
 
+/**
+ * GitHub's tunnel can change the Host header, so the demo names its codespace's one address here.
+ * Only scripts/demo.ts sets DEMO_ADDRESS. Even if it were set elsewhere, it can only be a codespace.
+ */
+const demoAddress = /^https:\/\/[a-z0-9-]+-3000\.app\.github\.dev$/.test(process.env.DEMO_ADDRESS ?? '')
+  ? process.env.DEMO_ADDRESS : null
+
 export function fromAnotherSite(request: Request) {
   const origin = request.headers.get('origin')
-  return !!origin && (!URL.canParse(origin) || new URL(origin).host !== request.headers.get('host'))
+  if (!origin || (demoAddress && origin === demoAddress)) return false
+  const host = request.headers.get('host')
+  const another = !URL.canParse(origin) || new URL(origin).host !== host
+    // The demo's address has to match exactly, including https.
+    || (!!demoAddress && host === new URL(demoAddress).host)
+  // Without a laptop, the demo's log is the only way to see what the tunnel sent.
+  if (another && demoAddress) console.warn('Refused a request from another website:', JSON.stringify({ origin, host }))
+  return another
 }
 
 /** Reads a JSON request, refusing ones sent by another website. */

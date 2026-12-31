@@ -1,19 +1,14 @@
 import assert from 'node:assert/strict'
 import { cp, mkdtemp, rm } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { after, before, test } from 'node:test'
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright-core'
 import { sampleLines, sampleVendor } from '../samples/invoice-20-lines.ts'
 import type { Role } from '../scripts/database.ts'
-import { madeUpDatabase, startWeakLink, startWeb } from './setup.ts'
+import { chrome, madeUpDatabase, startWeakLink, startWeb } from './setup.ts'
 
 // Uses the real screens in Chrome, with a pretend camera pointed at the made-up invoice.
-const chrome = [
-  process.env.CHROME_PATH, '/opt/pw-browsers/chromium', '/usr/bin/google-chrome', '/usr/bin/chromium',
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', 'C:/Program Files/Google/Chrome/Application/chrome.exe',
-].find((file) => file && existsSync(file))
 const skip = chrome ? false : 'Chrome isn’t installed. Install it or set CHROME_PATH.'
 const shots = process.env.SCREENSHOTS
 

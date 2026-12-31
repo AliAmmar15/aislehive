@@ -19,7 +19,7 @@ Open <http://localhost:3000>. The terminal lists made-up people you can sign in 
 
 **To try losing the signal:** run `npm run demo -- --built`, open Deliveries once, then switch the network off in the browser's developer tools (Network, then Offline).
 
-Phones only allow the camera and offline saving on a secure `https` address, so trying it on a real phone needs the app hosted somewhere private first.
+Phones only allow the camera and offline saving on a secure `https` address. To try it on a real phone, follow [docs/test-on-a-phone.md](docs/test-on-a-phone.md).
 
 Press Ctrl+C to stop. To start over with fresh made-up stores, stop the app and delete the `.local` folder.
 

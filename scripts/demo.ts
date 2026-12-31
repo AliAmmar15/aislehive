@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import pg from 'pg'
 import { newPhotoKey } from '../lib/photo-keys.ts'
-import { addMadeUpStores, type LocalSecrets, migrate, newSecrets, startDatabase } from './database.ts'
+import { codespaceAddress, startHere } from './codespace.ts'
+import { addMadeUpStores, type LocalSecrets, migrate, newSecrets, type Role, startDatabase } from './database.ts'
 
 const root = path.join(import.meta.dirname, '..')
 const local = path.join(root, '.local')
@@ -35,18 +36,30 @@ if (!(await owner.query('select 1 from stores limit 1')).rowCount) {
 }
 await owner.end()
 
+const logins = readFileSync(loginsFile, 'utf8')
+const address = codespaceAddress(process.env)
+if (address) {
+  const people = logins.trim().split('\n').map((line) => {
+    const [store, role, name, email, password, pin] = line.split(/ {2,}/)
+    return { store, role: role as Role, name, email, password, pin: pin.replace('PIN ', '') }
+  })
+  writeFileSync(path.join(local, 'START-HERE.md'), startHere(address, people), { mode: 0o600 })
+}
 console.log(`\nMade-up people you can sign in as (also saved in .local/demo-logins.txt):\n`)
-console.log(readFileSync(loginsFile, 'utf8'))
-console.log('Open http://localhost:3000 once it says Ready. Press Ctrl+C to stop.\n')
+console.log(logins)
+console.log(`Open ${address ?? 'http://localhost:3000'} once it says Ready. Press Ctrl+C to stop.\n`)
 
 // The built app is closest to the real thing. Use it to try losing the signal.
 const built = process.argv.includes('--built')
 const next = 'node_modules/next/dist/bin/next'
 if (built) execFileSync(process.execPath, [next, 'build'], { cwd: root, stdio: 'inherit' })
-const web = spawn(process.execPath, [next, built ? 'start' : 'dev', '-H', 'localhost', '-p', '3000'], {
+// GitHub's tunnel looks for the site at 127.0.0.1, and "localhost" can mean another address.
+const host = address ? '127.0.0.1' : 'localhost'
+const web = spawn(process.execPath, [next, built ? 'start' : 'dev', '-H', host, '-p', '3000'], {
   cwd: root,
   stdio: 'inherit',
-  env: { ...process.env, DATABASE_URL: database.appUrl, NEXT_TELEMETRY_DISABLED: '1' },
+  // Only the demo ever sets DEMO_ADDRESS. See lib/api.ts.
+  env: { ...process.env, DATABASE_URL: database.appUrl, NEXT_TELEMETRY_DISABLED: '1', DEMO_ADDRESS: address ?? '' },
 })
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => web.kill(signal))
 web.on('exit', async (code) => {
