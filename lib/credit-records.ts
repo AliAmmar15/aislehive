@@ -10,6 +10,7 @@ import { asSession } from './db'
 import { buildDelivery, type Delivery } from './deliveries'
 import type { DeliveryRecord } from './delivery-types'
 import { getDelivery } from './delivery-records'
+import { managerLimit } from './approval-limit'
 import type { Session } from './session'
 
 // Who may ask. The database checks the same rules again. ----------------------------
@@ -44,6 +45,7 @@ const answers: Record<string, [number, string]> = {
   too_many: [409, 'That is more than the delivery shows.'],
   over_billed: [409, 'Claims on this item would be more than was billed.'],
   wrong_step: [409, 'This claim isn’t at the right step for that.'],
+  over_limit: [403, 'This claim is over the amount managers can approve. An admin needs to approve it.'],
   flagged: [409, 'The delivery changed after this claim was made. Keep or cancel the claim first.'],
   not_flagged: [409, 'Nothing changed, so there is nothing to check.'],
   changed_again: [409, 'The delivery changed again. Look at the newest change first.'],
@@ -138,7 +140,7 @@ export const listCredits = (session: Session) =>
     )).rows
     const vendors: { id: string; name: string }[] =
       (await db.query('select id, name from vendors order by lower(name)')).rows
-    return { totals, claims, credits, vendors }
+    return { totals, claims, credits, vendors, managerLimitCents: await managerLimit(db) }
   })
 
 const countsOf = (record: DeliveryRecord, lineId: string): LineCount[] => {
@@ -154,20 +156,20 @@ export async function getClaim(session: Session, id: string): Promise<ClaimDetai
     const [row] = (await db.query(`select ${claimColumns} where c.id = $1`, [id])).rows
     if (!row) return null
     return {
-      claim: claimFrom(row), history: await historyOf(db, 'claim_id', id),
+      claim: claimFrom(row), managerLimitCents: await managerLimit(db), history: await historyOf(db, 'claim_id', id),
       changed: (await db.query('select event_id from claim_changes($1) order by seq', [id])).rows.map((r) => r.event_id as string),
     }
   })
   const record = found && await getDelivery(session, found.claim.deliveryId)
   const delivery = record && buildDelivery(record.events)
   if (!delivery) return null
-  const { claim, history, changed } = found
+  const { claim, managerLimitCents, history, changed } = found
   const line = delivery.lines.find((l) => l.id === claim.lineId)
   const report = delivery.reports.find((r) => r.id === claim.reportId)
   const photo = (photoId: string | null | undefined, of: 'problem' | 'report' | 'invoice') =>
     photoId ? [{ id: photoId, of, saved: record.savedPhotos.includes(photoId) }] : []
   return {
-    claim, history,
+    claim, managerLimitCents, history,
     changes: changesFrom(delivery, changed),
     source: {
       deliveryId: record.id, startedAt: delivery.startedAt, finishedAt: delivery.finishedAt,

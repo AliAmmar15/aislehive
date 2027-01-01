@@ -357,6 +357,54 @@ test('damage reported after finishing is claimed once the report is accepted', {
 })
 
 const roles = ['admin', 'manager', 'accounting', 'team_member'] as const
+test('an admin sets the managers’ limit, and a larger claim waits for the admin', { skip }, async () => {
+  const d = await claimed('Limit Test Foods', [])
+  const [admin, manager] = await Promise.all([phone(), phone()])
+  await Promise.all([ownLogin(admin.page, db.maple, 'admin'), ownLogin(manager.page, db.maple, 'manager')])
+  const page = admin.page
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.goto(`${web.site}/settings`)
+  await page.getByText('Managers can approve a claim of any amount.').waitFor()
+  await page.getByText('Set a limit', { exact: true }).click()
+  await page.getByLabel('Limit for each claim').fill('five')
+  await button(page, 'Save').click()
+  await page.getByText('Enter an amount, such as 25.00.').waitFor()
+  await page.getByLabel('Limit for each claim').fill('5')
+  await button(page, 'Save').click()
+  await page.getByText('Managers can approve claims up to $5.00.').waitFor()
+  await page.getByText('Rosa Delgado set the limit to $5.00').waitFor()
+  await page.getByText('Saved.', { exact: true }).waitFor()
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'fits a small phone')
+  await shot(page, 'limit-01-settings-320')
+  await page.setViewportSize({ width: 390, height: 800 })
+  await shot(page, 'limit-02-settings')
+
+  await open(manager.page)
+  const row = manager.page.getByRole('link', { name: /Limit Test Foods/ })
+  await row.getByText('Needs an admin').waitFor()
+  assert.equal(await manager.page.locator('.pine-card', { hasText: 'Limit Test Foods' }).count(), 0)
+  await row.scrollIntoViewIfNeeded()
+  await shot(manager.page, 'limit-03-manager-list')
+  await row.click()
+  await manager.page.getByText('Managers can approve claims up to $5.00, so an admin needs to approve this one.').waitFor()
+  assert.equal(await button(manager.page, 'Approve').count(), 0)
+  await shot(manager.page, 'limit-04-manager-claim')
+
+  await open(page, `?claim=${d.claim}`)
+  await badge(page, 'Needs an admin')
+  await shot(page, 'limit-05-admin-claim')
+  await button(page, 'Approve').click()
+  await badge(page, 'Approved')
+
+  // Back to no limit, for the tests that follow.
+  await page.goto(`${web.site}/settings`)
+  await page.getByText('Any amount', { exact: true }).click()
+  await button(page, 'Save').click()
+  await page.getByText('Managers can approve a claim of any amount.').waitFor()
+  await page.getByText('Rosa Delgado removed the limit').waitFor()
+  await Promise.all([admin.context.close(), manager.context.close()])
+})
+
 test('each role sees only its own Credits, with a PIN and with its own login', { skip }, async () => {
   const d = await claimed('Role Test Foods', [])
   const sent = await claimed('Role Test Foods', ['approve', 'send'])

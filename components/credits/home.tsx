@@ -3,7 +3,7 @@ import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { Badge } from '@/components/badges'
 import { NotchedCard } from '@/components/notched'
-import type { Claim } from '@/lib/credits'
+import { type Claim, needsAdmin } from '@/lib/credits'
 import { money } from '@/lib/money'
 import type { Frame, Tools } from './app'
 import { ClaimRows, Empty, Problem, problemText, To, Trouble } from './parts'
@@ -12,10 +12,11 @@ import { post, useBusy } from './talk'
 export function Home({ tools, frame }: { tools: Tools; frame: Frame }) {
   const { overview, manager } = tools
   if (!overview.data) return frame('Credits', null, <Trouble kind={overview.failed!} retry={overview.reload} />)
-  const { claims, totals, credits } = overview.data
+  const { claims, totals, credits, managerLimitCents } = overview.data
+  const mayApprove = (c: Claim) => manager && (tools.person.role === 'admin' || !needsAdmin(c, managerLimitCents))
   const isOpen = (c: Claim) => c.state !== 'paid' && c.state !== 'denied' && c.state !== 'cancelled'
-  // The oldest draft that can be approved. One that changed needs a look first.
-  const first = manager ? claims.filter((c) => c.state === 'draft' && !c.flagged).at(-1) : undefined
+  // The oldest draft this person can approve. One that changed needs a look first.
+  const first = claims.filter((c) => c.state === 'draft' && !c.flagged && mayApprove(c)).at(-1)
   const check = claims.filter((c) => c.flagged)
   const rest = claims.filter((c) => c !== first && !c.flagged)
   const groups: [string, Claim[]][] = [

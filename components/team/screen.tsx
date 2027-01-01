@@ -10,7 +10,7 @@ import type { AccessChange, TeamMember } from '@/lib/team'
 
 const roleSummaries: Record<Role, string> = {
   admin: 'Sees and does everything, including adding and removing people.',
-  manager: 'Runs the day. Sees costs and approves claims.',
+  manager: 'Runs the day. Sees costs and approves claims, up to the limit in Settings.',
   accounting: 'Sees invoices, credits, costs and reports. Can’t approve claims.',
   team_member: 'Checks deliveries and counts. Never sees prices or costs.',
 }

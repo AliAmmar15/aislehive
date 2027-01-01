@@ -56,6 +56,8 @@ Deliveries are a history of events in `lib/deliveries.ts`, used by both the serv
 
 Staff changes go through the functions in `db/migrations/008_team.sql`, one at a time for each store, and each one is kept in `access_history`. Invite links are shown once and stored only scrambled.
 
+The largest claim a manager can approve is in `approval_limits`, which is only ever added to. `change_claim` in `db/migrations/010_approval_limit.sql` enforces it.
+
 Products come from the register's item list. `docs/register-files.md` says what is read and which headings are guesses.
 
 Database changes go in a new file in `db/migrations`. The app's database account can only read tables. Changes go through database functions that check the session.

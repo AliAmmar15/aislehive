@@ -2,7 +2,7 @@
 import { Check, ImageIcon, Lock, TriangleAlert, WifiOff } from 'lucide-react'
 import { type FormEvent, type MouseEvent, type ReactNode, useState } from 'react'
 import { Badge } from '@/components/badges'
-import { type Claim, type ClaimState, type ClaimType, type Change, type HistoryEntry, type LineCount, type Photo, type VendorCredit, creditKinds } from '@/lib/credits'
+import { needsAdmin, type Claim, type ClaimState, type ClaimType, type Change, type HistoryEntry, type LineCount, type Photo, type VendorCredit, creditKinds } from '@/lib/credits'
 import { ago, amount, type Unit } from '@/lib/deliveries'
 import { money } from '@/lib/money'
 import { addressOf, type Tools } from './app'
@@ -39,7 +39,7 @@ export function ClaimRows({ tools, claims }: { tools: Tools; claims: Claim[] }) 
           <To tools={tools} to={{ claim: c.id }} className="money-row">
             <span><strong>{c.vendor}</strong><span>#{c.number} · {c.item}, {problemText(c.type, c.quantity, c.unit)}</span></span>
             <b>{money(c.amountCents)}</b>
-            <span className="badge-row"><ClaimBadge state={c.state} />{c.flagged && <Badge kind="needs-check" />}</span>
+            <span className="badge-row"><ClaimBadge state={c.state} />{needsAdmin(c, tools.overview.data?.managerLimitCents ?? null) && <Badge kind="approval" label="Needs an admin" />}{c.flagged && <Badge kind="needs-check" />}</span>
           </To>
         </li>
       ))}
