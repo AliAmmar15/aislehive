@@ -70,6 +70,8 @@ test('with a PIN, no role receives costs, claim amounts or profit', async () => 
       if (screen !== 'record/price-changes') assert.doesNotMatch(html, /\$\d+\.\d\d/, `${role} on ${screen}`)
       assert.doesNotMatch(html, /9\.80|52\.80|4\.90|3\.19|3\.38|CostCents|amountCents|Cost went up/, `${role} on ${screen}`)
       assert.doesNotMatch(html, /4,280|428000|Sales today/, `${role} on ${screen}`)
+      assert.doesNotMatch(html, /open claim|Open credits|Claim #|trays short|damaged case/i, `${role} on ${screen}`)
+      if (screen.startsWith('record/claim-')) assert.equal((await get(screen, role)).status, 404, `${role} on ${screen}`)
     }
   }
   assert.match((await get('record/price-changes', 'manager')).text, /\$3\.19/)

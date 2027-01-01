@@ -3,11 +3,12 @@ import { NextResponse } from 'next/server'
 import type { PoolClient } from 'pg'
 import { ok, problem, signedIn } from './api'
 import {
-  type Claim, type Claimable, type ClaimableReport, type ClaimDetail, claimState, type HistoryEntry,
-  type Totals, type VendorCredit,
+  type Claim, type Claimable, type ClaimableReport, type ClaimDetail, claimState, type DeliveryProblems,
+  type HistoryEntry, type LineCount, type Totals, type VendorCredit,
 } from './credits'
 import { asSession } from './db'
-import { buildDelivery } from './deliveries'
+import { buildDelivery, type Delivery } from './deliveries'
+import type { DeliveryRecord } from './delivery-types'
 import { getDelivery } from './delivery-records'
 import type { Session } from './session'
 
@@ -37,7 +38,8 @@ const answers: Record<string, [number, string]> = {
   other_item: [409, 'This report is about another item.'],
   pick_item: [400, 'Pick the item this is about.'],
   claimed: [409, 'This problem already has a claim.'],
-  disputed: [409, 'Two people counted this differently. Correct the count first.'],
+  disputed: [409, 'Two people counted this differently. Choose the right count first.'],
+  late_change: [409, 'Something came in after this delivery was finished and disagrees with it. Look at it first.'],
   no_problem: [409, 'This delivery doesn’t show that problem.'],
   too_many: [409, 'That is more than the delivery shows.'],
   over_billed: [409, 'Claims on this item would be more than was billed.'],
@@ -101,10 +103,12 @@ const creditColumns = `
 
 const historyOf = async (db: PoolClient, column: 'claim_id' | 'credit_id', id: string): Promise<HistoryEntry[]> =>
   (await db.query(
-    `select h.id, h.kind, h.at, m.name as by, h.claim_id as "claimId", h.credit_id as "creditId",
+    `select h.id, h.kind, h.at, m.name as by, h.claim_id as "claimId", c.number as "claimNumber",
+            h.credit_id as "creditId", v.number as "creditNumber",
             h.amount_cents::float8 as "amountCents", h.note,
             exists (select 1 from claim_history u where u.undoes = h.id) as undone
-     from claim_history h join members m on m.id = h.member_id where h.${column} = $1 order by h.seq`,
+     from claim_history h join members m on m.id = h.member_id
+       left join claims c on c.id = h.claim_id left join vendor_credits v on v.id = h.credit_id where h.${column} = $1 order by h.seq`,
     [id],
   )).rows.map((row) => ({ ...row, at: row.at.toISOString() }))
 
@@ -137,6 +141,14 @@ export const listCredits = (session: Session) =>
     return { totals, claims, credits, vendors }
   })
 
+const countsOf = (record: DeliveryRecord, lineId: string): LineCount[] => {
+  const finished = record.events.findIndex((e) => e.kind === 'finish')
+  return record.events.flatMap((e, i) => e.kind === 'count' && e.data.lineId === lineId
+    ? [{ id: e.id, at: e.madeAt, by: e.by, received: e.data.received, late: finished >= 0 && i > finished }] : [])
+}
+const changesFrom = (delivery: Delivery, ids: string[]) =>
+  delivery.history.filter((h) => ids.includes(h.id)).map(({ id, at, by, text }) => ({ id, at, by, text }))
+
 export async function getClaim(session: Session, id: string): Promise<ClaimDetail | null> {
   const found = await asSession(session.tokenHash, async (db) => {
     const [row] = (await db.query(`select ${claimColumns} where c.id = $1`, [id])).rows
@@ -156,16 +168,12 @@ export async function getClaim(session: Session, id: string): Promise<ClaimDetai
     photoId ? [{ id: photoId, of, saved: record.savedPhotos.includes(photoId) }] : []
   return {
     claim, history,
-    changes: changed.map((event) => {
-      const { id, at, by, text } = delivery.history.find((h) => h.id === event)!
-      return { id, at, by, text }
-    }),
+    changes: changesFrom(delivery, changed),
     source: {
       deliveryId: record.id, startedAt: delivery.startedAt, finishedAt: delivery.finishedAt,
       finishedBy: delivery.finishedBy, driver: delivery.driver,
       billed: line?.billed ?? null, received: line?.received ?? null,
-      counts: record.events.flatMap((e) => e.kind === 'count' && e.data.lineId === claim.lineId
-        ? [{ id: e.id, at: e.madeAt, by: e.by, received: e.data.received }] : []),
+      counts: countsOf(record, claim.lineId),
       report: report ? { by: report.by, at: report.at, note: report.note } : null,
       photos: [
         ...(claim.reportId ? photo(report?.photoId, 'report')
@@ -182,6 +190,33 @@ export const getVendorCredit = (session: Session, id: string) =>
     return credit ? { credit, history: await historyOf(db, 'credit_id', id) } : null
   })
 
+const claimableIn = async (db: PoolClient, deliveries: string[]) => {
+  const problems: Claimable[] = (await db.query(
+    `select d.id as "deliveryId", v.name as vendor, d.finished_at as "finishedAt", p.line_id as "lineId",
+            p.item, p.unit, p.type, p.found, p.billed, p.received, p.can_claim as "canClaim", p.disputed,
+            p.other_problems as "otherProblems",
+            exists (select 1 from late_changes(d.id) x where x.line_id = p.line_id) as late, p.note, p.photo_id as "photoId"
+     from deliveries d join vendors v on v.id = d.vendor_id, claimable_problems(d.id) p
+     where d.id = any($1) order by d.finished_at desc, d.id, p.item, p.line_id, p.type`,
+    [deliveries],
+  )).rows.map((row) => ({ ...row, finishedAt: row.finishedAt.toISOString() }))
+  const reports: ClaimableReport[] = (await db.query(
+    `select r.id, r.delivery_id as "deliveryId", v.name as vendor, r.data->>'lineId' as "lineId",
+            r.data->>'note' as note, r.data->>'photoId' as "photoId", n.claims,
+            exists (select 1 from late_changes(d.id) x where x.line_id = r.data->>'lineId') as late
+     from delivery_events r join deliveries d on d.id = r.delivery_id join vendors v on v.id = d.vendor_id
+     join delivery_events x on x.kind = 'report_decided' and x.data->>'reportId' = r.id::text
+       and (x.data->>'accepted')::boolean,
+     lateral (select count(*)::int as claims from claims c where c.report_id = r.id and c.status <> 'cancelled') n
+     where r.delivery_id = any($1) and r.kind = 'report'
+       -- A report about the whole delivery can cover several items, so it stays.
+       and (n.claims = 0 or r.data->>'lineId' is null)
+     order by r.seq desc`,
+    [deliveries],
+  )).rows
+  return { problems, reports }
+}
+
 const PAGE = 40
 /** What could be claimed, 40 finished deliveries at a time, newest first. "before" continues the list. */
 export const listProblems = (session: Session, before: string | null) =>
@@ -193,26 +228,48 @@ export const listProblems = (session: Session, before: string | null) =>
       [before],
     )).rows.map((r) => r.id as string)
     const shown = deliveries.slice(0, PAGE)
-    const problems: Claimable[] = (await db.query(
-      `select d.id as "deliveryId", v.name as vendor, d.finished_at as "finishedAt", p.line_id as "lineId",
-              p.item, p.unit, p.type, p.found, p.billed, p.received, p.can_claim as "canClaim", p.disputed,
-              p.other_problems as "otherProblems", p.note, p.photo_id as "photoId"
-       from deliveries d join vendors v on v.id = d.vendor_id, claimable_problems(d.id) p
-       where d.id = any($1) order by d.finished_at desc, d.id, p.item, p.line_id, p.type`,
-      [shown],
-    )).rows.map((row) => ({ ...row, finishedAt: row.finishedAt.toISOString() }))
-    const reports: ClaimableReport[] = (await db.query(
-      `select r.id, r.delivery_id as "deliveryId", v.name as vendor, r.data->>'lineId' as "lineId",
-              r.data->>'note' as note, r.data->>'photoId' as "photoId", n.claims
-       from delivery_events r join deliveries d on d.id = r.delivery_id join vendors v on v.id = d.vendor_id
-       join delivery_events x on x.kind = 'report_decided' and x.data->>'reportId' = r.id::text
-         and (x.data->>'accepted')::boolean,
-       lateral (select count(*)::int as claims from claims c where c.report_id = r.id and c.status <> 'cancelled') n
-       where r.delivery_id = any($1) and r.kind = 'report'
-         -- A report about the whole delivery can cover several items, so it stays.
-         and (n.claims = 0 or r.data->>'lineId' is null)
-       order by r.seq desc`,
-      [shown],
-    )).rows
+    const { problems, reports } = await claimableIn(db, shown)
     return { problems, reports, next: deliveries.length > PAGE ? shown.at(-1)! : null }
   })
+
+/** What can be claimed from one delivery, with the counts, late changes and photos to check first. */
+export async function getDeliveryProblems(session: Session, id: string): Promise<DeliveryProblems | null> {
+  const record = await getDelivery(session, id)
+  const delivery = record && buildDelivery(record.events)
+  if (!delivery) return null
+  return asSession(session.tokenHash, async (db) => {
+    const found = await claimableIn(db, [id])
+    const late = (await db.query('select line_id as line, event_id as id from late_changes($1) order by seq', [id])).rows
+    const claims = (await db.query(
+      `select id, number, item, status, amount_cents::float8 as amount, matched_cents::float8 as matched
+       from claims where delivery_id = $1 and status <> 'cancelled' order by number`, [id],
+    )).rows
+    const photo = (photoId: string | null, of: 'problem' | 'report' | 'invoice') =>
+      photoId ? [{ id: photoId, of, saved: record.savedPhotos.includes(photoId) }] : []
+    return {
+      deliveryId: id, vendor: delivery.vendor, finishedAt: delivery.finishedAt, ...found,
+      lines: delivery.lines.map((line) => {
+        const lateIds: string[] = late.filter((l) => l.line === line.id).map((l) => l.id)
+        const lateCounts = record.events.flatMap((e) =>
+          e.kind === 'count' && lateIds.includes(e.id) ? [{ by: e.by, received: e.data.received }] : [])
+        const now = line.conflict ?? (line.received === null ? [] : [{ by: line.countedBy!, received: line.received }])
+        return {
+          id: line.id, item: line.name, unit: line.unit, billed: line.billed, received: line.received,
+          disputed: !!line.conflict, counts: countsOf(record, line.id),
+          choices: line.conflict || lateCounts.length ? [...now, ...lateCounts] : [],
+          late: changesFrom(delivery, lateIds),
+        }
+      }),
+      photos: [
+        ...delivery.lines.flatMap((line) => line.problems.flatMap((p) => photo(p.photoId, 'problem'))),
+        ...delivery.reports.flatMap((r) => photo(r.photoId, 'report')),
+        ...delivery.pages.flatMap((page) => photo(page.photoId, 'invoice')),
+      ],
+      claims: claims.map((c) => ({ id: c.id, number: c.number, item: c.item, state: claimState(c.status, c.amount, c.matched) })),
+    }
+  })
+}
+
+/** For admins and managers, with a PIN too. Only whether something waits, never what or how many. */
+export const approvalWaiting = (session: Session): Promise<boolean> =>
+  asSession(session.tokenHash, async (db) => (await db.query('select approval_waiting() as waiting')).rows[0].waiting)
