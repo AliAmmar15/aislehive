@@ -16,7 +16,7 @@ import { ClaimForm, DeliveryProblemsPage, ProblemsPage } from './problems'
 import { useLoad, useOffline } from './talk'
 import { CreditPage, CreditsList, RecordCredit } from './vendor-credits'
 
-export type Overview = { totals: Totals; claims: Claim[]; credits: VendorCredit[]; vendors: { id: string; name: string }[] }
+export type Overview = { totals: Totals; claims: Claim[]; credits: VendorCredit[]; vendors: { id: string; name: string }[]; managerLimitCents: number | null }
 export type Tools = {
   person: Person
   /** Accounting can match money, but never creates, approves or changes a claim. */

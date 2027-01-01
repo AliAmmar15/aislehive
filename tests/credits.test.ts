@@ -366,6 +366,126 @@ test('a PIN learns only whether something waits for approval, and only for admin
   await expect(false)
 })
 
+// The managers' limit ------------------------------------------------------------------
+
+const setLimit = async (limitCents: unknown, store = db.maple, role: Role = 'admin', kind: Kind = 'personal') =>
+  (await signedIn(store, role, kind)).request('/api/approval-limit', 'POST', { limitCents })
+
+test('a manager can approve up to the limit and not a cent more, and an admin can approve anything', async () => {
+  const manager = await signedIn(db.maple, 'manager'), admin = await signedIn(db.maple, 'admin')
+  const draft = async () => claimFor(await deliver([{ billed: 12, received: 10 }]))
+  const exact = await draft(), over = await draft(), none = await draft(), free = await draft()
+  assert.equal((await setLimit(980)).status, 200)
+  assert.equal((await step(exact, 'approve')).status, 200, 'exactly the limit is allowed')
+  assert.equal((await setLimit(979)).status, 200)
+  const refused = await step(over, 'approve')
+  assert.deepEqual([refused.status, refused.json.reason], [403, 'over_limit'])
+  await as(manager)
+  assert.equal((await app.query(`select change_claim($1, 'approve', null, null) as outcome`, [over])).rows[0].outcome, 'over_limit')
+  const seen = await detail(over)
+  assert.deepEqual([seen.claim.state, seen.managerLimitCents, seen.history.length], ['draft', 979, 1])
+  assert.equal((await step(exact, 'send')).status, 200, 'an earlier approval still stands')
+  assert.equal((await step(over, 'send')).status, 409, 'approval can’t be skipped')
+  assert.equal((await step(over, 'approve', {}, admin)).status, 200)
+  // Zero leaves every approval to an admin, and is not the same as no limit.
+  assert.equal((await setLimit(0)).status, 200)
+  assert.equal((await step(none, 'approve')).status, 403)
+  assert.equal((await step(none, 'cancel', { note: 'Wrong numbers' })).status, 200, 'a manager can still cancel')
+  assert.equal((await setLimit(null)).status, 200)
+  assert.equal((await step(free, 'approve')).status, 200)
+})
+
+test('only an admin’s own login sets the limit, for their own store, and every change is kept', async () => {
+  const count = async () => (await db.owner.query('select count(*)::int as n from approval_limits')).rows[0].n
+  const before = await count()
+  for (const role of roles) {
+    for (const kind of kinds) {
+      if (role === 'admin' && kind === 'personal') continue
+      assert.equal((await setLimit(1, db.maple, role, kind)).status, 403, `${role} with ${kind}`)
+      await as(await signedIn(db.maple, role, kind))
+      assert.equal((await app.query('select admin_set_manager_limit(1) as outcome')).rows[0].outcome, 'refused')
+    }
+  }
+  const visitor = new DirectBrowser(web.site)
+  assert.equal((await visitor.request('/api/approval-limit', 'POST', { limitCents: 1 })).status, 401)
+  const admin = await signedIn(db.maple, 'admin')
+  for (const bad of [-1, 1.5, '25', 100_000_001, undefined, {}]) assert.equal((await setLimit(bad)).status, 400, String(bad))
+  assert.equal((await admin.request('/api/approval-limit', 'POST', { limitCents: 1 }, { Origin: 'https://elsewhere.example' })).status, 403)
+  assert.equal(await count(), before, 'none of them changed it')
+
+  await setLimit(2500)
+  await setLimit(2500)
+  const kept = (await db.owner.query(
+    'select m.name, l.limit_cents::int as cents from approval_limits l join members m on m.id = l.member_id order by l.seq offset $1', [before],
+  )).rows
+  assert.deepEqual(kept, [{ name: db.person(db.maple, 'admin').name, cents: 2500 }], 'saving the same limit again adds nothing')
+  await assert.rejects(db.owner.query('update approval_limits set limit_cents = 1'), /cannot be changed/)
+  await assert.rejects(db.owner.query('delete from approval_limits'), /cannot be changed/)
+  await as(admin)
+  for (const sql of ['insert into approval_limits (store_id, member_id) select store_id, member_id from current_session()', 'select manager_limit(my_store_id())']) {
+    await assert.rejects(app.query(sql), /permission denied/)
+  }
+
+  // The other store neither sees it nor is held to it.
+  const other = await signedIn(db.harbor, 'manager')
+  assert.equal((await other.request('/api/credits')).json.managerLimitCents, null)
+  await as(other)
+  assert.equal((await app.query('select 1 from approval_limits')).rowCount, 0)
+  const theirs = await claimFor(await deliver([{ billed: 12, received: 10 }], { store: db.harbor }), { unitCostCents: 9000 }, other)
+  assert.equal((await step(theirs, 'approve', {}, other)).status, 200)
+  // Managers and accounting can read it with their own login. Team members and PINs can't.
+  for (const role of roles) {
+    for (const kind of kinds) {
+      await as(await signedIn(db.maple, role, kind))
+      assert.equal((await app.query('select 1 from approval_limits')).rowCount! > 0, kind === 'personal' && role !== 'team_member', `${role} with ${kind}`)
+    }
+  }
+  await setLimit(null)
+})
+
+test('a manager isn’t told something waits when only an admin can approve it', async () => {
+  const manager = await signedIn(db.harbor, 'manager')
+  const claim = await claimFor(await deliver([{ billed: 12, received: 10 }], { store: db.harbor }), {}, manager)
+  const waits = async (role: Role, kind: Kind) => {
+    await as(await signedIn(db.harbor, role, kind))
+    return (await app.query('select approval_waiting() as waiting')).rows[0].waiting
+  }
+  for (const [limit, told] of [[979, false], [980, true], [null, true]] as const) {
+    await setLimit(limit, db.harbor)
+    for (const kind of kinds) {
+      assert.equal(await waits('admin', kind), true)
+      assert.equal(await waits('manager', kind), told, `${limit} with ${kind}`)
+    }
+  }
+  assert.equal((await step(claim, 'cancel', { note: 'Done' }, manager)).status, 200)
+})
+
+test('approving at the same moment as the limit is lowered never slips past it', async () => {
+  const claim = await claimFor(await deliver([{ billed: 12, received: 10 }]))
+  await setLimit(980)
+  // Holds the store the way saving a limit does, until the approval is waiting for it.
+  let approving: ReturnType<typeof step> | undefined
+  await db.owner.query('begin')
+  try {
+    await db.owner.query('select 1 from stores where name = $1 for no key update', [db.maple])
+    await db.owner.query(
+      'insert into approval_limits (store_id, member_id, limit_cents) select store_id, id, 979 from members where id = $1', [db.person(db.maple, 'admin').id],
+    )
+    approving = step(claim, 'approve')
+    const deadline = Date.now() + 20_000
+    while (!(await db.owner.query(`select 1 from pg_stat_activity where wait_event_type = 'Lock' and query like '%change_claim%'`)).rowCount) {
+      assert.ok(Date.now() < deadline, 'the approval never waited')
+      // Otherwise the list of connections stays as it was when this transaction first looked.
+      await db.owner.query('select pg_stat_clear_snapshot()')
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+  } finally {
+    await db.owner.query('commit')
+  }
+  assert.equal((await approving!).json.reason, 'over_limit')
+  await setLimit(null)
+})
+
 test('the database reads a delivery exactly as the app does, over 400 random histories', async () => {
   // A fixed sequence, so a failure can be repeated.
   let seed = 20261231

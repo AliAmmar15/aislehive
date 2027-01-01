@@ -3,7 +3,7 @@ import { Check, Clock, PencilLine, Send } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Badge } from '@/components/badges'
 import { NotchedCard } from '@/components/notched'
-import type { Claim, ClaimAction, ClaimDetail, HistoryEntry } from '@/lib/credits'
+import { type Claim, type ClaimAction, type ClaimDetail, type HistoryEntry, needsAdmin } from '@/lib/credits'
 import { driverAnswers, type DriverAnswer, ago } from '@/lib/deliveries'
 import { money } from '@/lib/money'
 import type { Frame, Tools } from './app'
@@ -46,8 +46,10 @@ export function ClaimPage({ tools, frame, id }: { tools: Tools; frame: Frame; id
   const matchId = useRef<string | null>(null)
   const { busy, run } = useBusy()
   if (!data) return frame('Claim', null, failed ? <Trouble kind={failed} retry={reload} /> : <Shapes />)
-  const { claim, history, changes, source } = data
+  const { claim, managerLimitCents, history, changes, source } = data
   const { state, flagged } = claim
+  const overLimit = needsAdmin(claim, managerLimitCents)
+  const mayApprove = tools.manager && (tools.person.role === 'admin' || !overLimit)
 
   /** Saves something, then looks at the history, because a lost answer may still have been saved. */
   async function record(url: string, body: object, kind: HistoryEntry['kind'], undoing?: string) {
@@ -96,7 +98,7 @@ export function ClaimPage({ tools, frame, id }: { tools: Tools; frame: Frame; id
         )}
         <NotchedCard className="pine-card" proof={{ name: `Open the delivery behind claim ${claim.number}`, href: `${tools.manager ? '/deliveries' : '/invoices/deliveries'}?d=${claim.deliveryId}` }}>
           <div className="beside-notch">
-            <div className="badge-row"><ClaimBadge state={state} />{flagged && <Badge kind="needs-check" />}</div>
+            <div className="badge-row"><ClaimBadge state={state} />{overLimit && <Badge kind="approval" label="Needs an admin" />}{flagged && <Badge kind="needs-check" />}</div>
             <h2>{claim.item}</h2>
             <strong className="metric">{money(claim.amountCents)}</strong>
             <p>{problemText(claim.type, claim.quantity, claim.unit)}, at {money(claim.unitCostCents)} each</p>
@@ -106,7 +108,7 @@ export function ClaimPage({ tools, frame, id }: { tools: Tools; frame: Frame; id
           <Problem>{error}</Problem>
           {tools.manager && (
             <div className="actions">
-              {state === 'draft' && !flagged && <button className="mint" disabled={busy} onClick={now('approve')}>Approve</button>}
+              {state === 'draft' && !flagged && mayApprove && <button className="mint" disabled={busy} onClick={now('approve')}>Approve</button>}
               {state === 'approved' && !flagged && <button className="mint" disabled={busy} onClick={now('send')}>Mark as sent</button>}
               {state === 'sent' && <button className="mint" disabled={busy} onClick={now('promise')}>Vendor promised it</button>}
               {(state === 'sent' || state === 'promised') && (
@@ -117,6 +119,7 @@ export function ClaimPage({ tools, frame, id }: { tools: Tools; frame: Frame; id
               {mayCancel && !flagged && <button disabled={busy} onClick={() => setAsking(cancel)}>Cancel claim</button>}
             </div>
           )}
+          {overLimit && !mayApprove && <p>{managerLimitCents === 0 ? 'An admin approves every claim.' : `Managers can approve claims up to ${money(managerLimitCents!)}, so an admin needs to approve this one.`}</p>}
           {tools.manager && state === 'draft' && <p className="note">Wrong amount? Cancel this draft and make a new one.</p>}
           {tools.manager && state === 'approved' && <p className="note">AisleHive doesn’t send it. Send it to the vendor yourself, then mark it here.</p>}
         </NotchedCard>

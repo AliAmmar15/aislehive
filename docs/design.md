@@ -252,10 +252,15 @@ The server decides this. Hiding something on screen is not enough.
 
 - One pine card for the oldest draft that needs approval, with Approve and "Check it first". Other claims are white rows with their status badge, and a second badge when the delivery changed.
 - A claim's own page shows the steps Draft, Approved, Sent, Promised, Paid, with its proof and history.
+- A draft over the managers' limit has an amber "Needs an admin" badge. Managers see the limit in place of Approve, and it is never their pine card. Admins approve it as usual.
 - A claim's amount can't be edited. To fix one, a manager cancels the draft and makes a new one.
 - Say "Mark as sent", never "Send". The app sends nothing to vendors yet.
 - With a PIN, show no claims, amounts or number of claims. Admins and managers see only "Something needs your approval. Sign in with your own login to see it.", and only when something does.
 - Credits saves nothing on the device. Without a signal, say so and keep what was typed.
+
+### Settings
+
+- "Claims managers can approve" says what the limit is now in a full sentence, then offers Any amount or Set a limit. Recent changes show who changed it and when.
 
 ### Sales
 

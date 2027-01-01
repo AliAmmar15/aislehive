@@ -1,15 +1,18 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { AddDevice, RemoveDevice } from '@/components/admin-forms'
+import { ApprovalLimit } from '@/components/approval-limit'
 import { SignedInShell } from '@/components/signed-in-shell'
+import { listLimitChanges } from '@/lib/approval-limit'
 import { menuFor, pagesUnder, tabsFor } from '@/lib/roles'
 import { getSession, isPersonalAdmin, type Session } from '@/lib/session'
 import { listDevices } from '@/lib/team'
 
 async function Settings({ session }: { session: Session }) {
-  const devices = await listDevices(session)
+  const [devices, limits] = await Promise.all([listDevices(session), listLimitChanges(session)])
   return (
     <>
+      <ApprovalLimit changes={limits} />
       <section className="card">
         <h2>Shared devices</h2>
         <ul className="list">

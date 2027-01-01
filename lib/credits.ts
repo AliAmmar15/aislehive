@@ -20,6 +20,10 @@ export type ClaimType = (typeof claimTypes)[number]
 export const creditKinds = { credit: 'Vendor credit', lower_bill: 'Lower bill' } as const
 export type CreditKind = keyof typeof creditKinds
 
+/** True when a draft is over what managers can approve. A null limit means they can approve any claim. */
+export const needsAdmin = (claim: Pick<Claim, 'state' | 'amountCents'>, managerLimitCents: number | null) =>
+  claim.state === 'draft' && managerLimitCents !== null && claim.amountCents > managerLimitCents
+
 export type Claim = {
   id: string
   number: number
@@ -97,6 +101,8 @@ export type Photo = { id: string; of: 'problem' | 'report' | 'invoice'; saved: b
 export type Change = { id: string; at: string; by: string; text: string }
 export type ClaimDetail = {
   claim: Claim
+  /** The largest claim a manager can approve. Null means any. */
+  managerLimitCents: number | null
   history: HistoryEntry[]
   /** What changed in the delivery since a person last looked. Send the last ID back as "seen" to keep the claim. */
   changes: Change[]
