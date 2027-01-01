@@ -202,10 +202,11 @@ export const getSales = (session: Session, wanted: Span | null) =>
     const totalCents = periods.reduce((sum, p) => sum + p.cents, 0)
 
     const sold = `from current_sales_periods p join sales s on s.period_id = p.id left join items i on i.id = s.item_id where p.starts_on >= $1`
+    // Something with more returned than sold isn't a top item. It still shows in its day's sales.
     const top = (await db.query(
       `select s.item_key as key, coalesce(max(i.name), max(s.name)) as name, coalesce(max(i.department), max(s.department)) as department,
          bool_or(s.item_id is not null) as listed, sum(s.quantity)::float8 as units, sum(s.amount_cents)::float8 as cents
-       ${sold} and not s.no_item group by s.item_key order by cents desc, name limit ${SHOWN}`, [from],
+       ${sold} and not s.no_item group by s.item_key having sum(s.amount_cents) > 0 order by cents desc, name limit ${SHOWN}`, [from],
     )).rows as Sold[]
     const departments = ((await db.query(
       `select coalesce(s.department, i.department) as name, sum(s.amount_cents)::float8 as cents,

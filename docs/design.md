@@ -266,6 +266,7 @@ The server decides this. Hiding something on screen is not enough.
 
 - Filters: Newest, 7 days, 28 days, Everything. Days are counted back from the newest report, not from today.
 - The total card, top items, sales rung without an item, slow items, then daily totals. Every amount opens the report and row behind it.
+- Top items leaves out anything with more returned than sold. Its day still lists it.
 - Say how many days have no report whenever a total is missing some.
 - Slow items show only with at least 7 days of reports.
 - With a PIN, show no sales at all, only "Sales totals are hidden with a PIN."

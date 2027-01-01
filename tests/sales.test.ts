@@ -204,6 +204,8 @@ test('a day of sales matches the register’s own report, and every number opens
   assert.match(text(page.text), /Wed, Dec 30, 2026 \$227\.88/)
   assert.match(text(page.text), /17\.1% of sales rung without an item/)
   assert.match(text(page.text), /Grocery Too high \$38\.91 of \$52\.87 \(73\.6%\)/)
+  assert.match(text(page.text), /Top items .*Cucumber/)
+  assert.doesNotMatch(text(page.text), /Paper towels/, 'a returned item isn’t a top item')
   const period = page.text.match(/\/sales\/periods\/[0-9a-f-]+/)![0]
   const day = await admin.request(period)
   assert.match(text(day.text), /Whole milk, 1 gal Dairy · Row 5 \$53\.88 12 sold/)
