@@ -1,34 +1,10 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
-import { AddDevice, RemoveDevice, ResetPin } from '@/components/admin-forms'
+import { AddDevice, RemoveDevice } from '@/components/admin-forms'
 import { SignedInShell } from '@/components/signed-in-shell'
-import { menuFor, pagesUnder, roleNames, tabsFor } from '@/lib/roles'
+import { menuFor, pagesUnder, tabsFor } from '@/lib/roles'
 import { getSession, isPersonalAdmin, type Session } from '@/lib/session'
-import { listDevices, listTeam } from '@/lib/team'
-
-const pinStates = {
-  none: 'No PIN',
-  ok: 'PIN set',
-  locked: 'PIN locked for 15 minutes',
-  needs_reset: 'PIN locked until you set a new one',
-}
-
-async function Team({ session }: { session: Session }) {
-  const team = await listTeam(session)
-  return (
-    <ul className="list">
-      {team.map((person) => (
-        <li key={person.id}>
-          <div>
-            <strong>{person.name}</strong>
-            <span>{roleNames[person.role]} · {pinStates[person.pinState]}</span>
-          </div>
-          <ResetPin memberId={person.id} name={person.name} />
-        </li>
-      ))}
-    </ul>
-  )
-}
+import { listDevices } from '@/lib/team'
 
 async function Settings({ session }: { session: Session }) {
   const devices = await listDevices(session)
@@ -77,7 +53,7 @@ export default async function TabPage({ params }: PageProps<'/[tab]'>) {
   const tab = tabsFor(session.role).find((t) => t.slug === slug)
   if (!tab) notFound()
 
-  const adminTab = slug === 'team' || slug === 'settings'
+  const adminTab = slug === 'settings'
   return (
     <SignedInShell session={session} title={tab.name} slug={slug}>
       {!adminTab && <div className="card"><p>{tab.purpose}</p><p className="note">Not built yet.</p></div>}
@@ -91,7 +67,6 @@ export default async function TabPage({ params }: PageProps<'/[tab]'>) {
       {adminTab && !isPersonalAdmin(session) && (
         <div className="card"><p>Use your own login to open this. A PIN isn’t enough.</p></div>
       )}
-      {slug === 'team' && isPersonalAdmin(session) && <Team session={session} />}
       {slug === 'settings' && isPersonalAdmin(session) && <Settings session={session} />}
     </SignedInShell>
   )

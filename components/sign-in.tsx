@@ -7,7 +7,7 @@ import { initialsOf } from '@/lib/initials'
 import { send } from '@/lib/send'
 
 // A full page load, so nothing from an earlier sign-in stays in the browser's memory.
-const openApp = () => {
+export const openApp = () => {
   save('active', Date.now())
   window.location.replace('/')
 }

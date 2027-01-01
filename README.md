@@ -17,6 +17,8 @@ Open <http://localhost:3000>. The terminal lists made-up people you can sign in 
 
 **To try PIN sign-in:** sign in as an admin, open More, then Settings, and choose "Make this a shared device". The browser then shows names and a PIN pad. "Use my own login" switches back to email and password.
 
+**To try inviting someone:** sign in as an admin, open More, then Team. Add a person, open their name and make an invite link. Open the link in a private window, because your own window is already signed in.
+
 **To try losing the signal:** run `npm run demo -- --built`, open Deliveries once, then switch the network off in the browser's developer tools (Network, then Offline).
 
 Phones only allow the camera and offline saving on a secure `https` address. To try it on a real phone, follow [docs/test-on-a-phone.md](docs/test-on-a-phone.md).

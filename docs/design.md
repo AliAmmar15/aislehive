@@ -250,6 +250,12 @@ The server decides this. Hiding something on screen is not enough.
 
 - One pine card for the claim that needs approval, with photos, the steps Draft, Sent, Promised, Paid, and Approve and Edit. Other claims are white rows with their status badge.
 
+### Team
+
+- One row for each person, with their role and how they sign in. Opening it shows their role, link, PIN and Remove access.
+- Removing someone asks first, in an error card that says what stops and what is kept.
+- An invite link is shown once, with Copy and the phone's Share. Say that the app doesn't send it.
+
 ### Shared device sign-in
 
 - Two columns of name tiles with initials and name. Roles stay hidden until someone signs in. It must also work with 3 people or 15.
