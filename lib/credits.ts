@@ -75,17 +75,31 @@ export type HistoryEntry = {
   at: string
   by: string
   claimId: string | null
+  claimNumber: number | null
   creditId: string | null
+  /** The number on the vendor's credit, if it has one. */
+  creditNumber: string | null
   amountCents: number | null
   note: string | null
   /** For a match that was taken back later. */
   undone: boolean
 }
+export type LineCount = {
+  id: string
+  at: string
+  by: string
+  received: number
+  /** It came in after the delivery was finished, so the delivery shows it but doesn't use it. */
+  late: boolean
+}
+export type Photo = { id: string; of: 'problem' | 'report' | 'invoice'; saved: boolean }
+/** Something that came in after the delivery was finished. */
+export type Change = { id: string; at: string; by: string; text: string }
 export type ClaimDetail = {
   claim: Claim
   history: HistoryEntry[]
   /** What changed in the delivery since a person last looked. Send the last ID back as "seen" to keep the claim. */
-  changes: { id: string; at: string; by: string; text: string }[]
+  changes: Change[]
   source: {
     deliveryId: string
     startedAt: string
@@ -95,10 +109,10 @@ export type ClaimDetail = {
     /** What the delivery says now. */
     billed: number | null
     received: number | null
-    counts: { id: string; at: string; by: string; received: number }[]
+    counts: LineCount[]
     report: { by: string; at: string; note: string } | null
     /** saved is false while a photo is still on somebody's phone. */
-    photos: { id: string; of: 'problem' | 'report' | 'invoice'; saved: boolean }[]
+    photos: Photo[]
   }
 }
 export type Claimable = {
@@ -118,6 +132,8 @@ export type Claimable = {
   disputed: boolean
   /** The line has another problem or claim, so check that nothing is claimed twice. */
   otherProblems: boolean
+  /** Something came in late, disagrees with the delivery, and nobody has settled it. */
+  late: boolean
   note: string | null
   photoId: string | null
 }
@@ -131,4 +147,30 @@ export type ClaimableReport = {
   photoId: string | null
   /** Claims already made from this report. */
   claims: number
+  late: boolean
+}
+/** One line of a finished delivery, with everything a manager should see before claiming. */
+export type ClaimLine = {
+  id: string
+  item: string
+  unit: string
+  billed: number
+  received: number | null
+  disputed: boolean
+  counts: LineCount[]
+  /** The counts that still stand, when they disagree. The manager picks one. Empty when they agree. */
+  choices: { by: string; received: number }[]
+  /** Newest last. Send the last ID back as "seen", with a note, to claim in spite of it. */
+  late: Change[]
+}
+export type DeliveryProblems = {
+  deliveryId: string
+  vendor: string
+  finishedAt: string | null
+  problems: Claimable[]
+  reports: ClaimableReport[]
+  lines: ClaimLine[]
+  /** Problem, report and invoice photos. */
+  photos: Photo[]
+  claims: { id: string; number: number; item: string; state: ClaimState }[]
 }

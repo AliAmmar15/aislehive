@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { after, before, test } from 'node:test'
 import pg from 'pg'
-import type { ClaimDetail, Totals } from '../lib/credits.ts'
+import type { ClaimDetail, DeliveryProblems, Totals } from '../lib/credits.ts'
 import { buildDelivery, type DeliveryEvent, type NewEvent } from '../lib/deliveries.ts'
 import { hashToken } from '../lib/secrets.ts'
 import type { Role } from '../scripts/database.ts'
@@ -246,6 +246,125 @@ const insertEvents = async (delivery: string, store: string, member: string | ((
   )
   return rows
 }
+
+// Late counts before a claim ---------------------------------------------------------------------
+
+const problemsOf = async (id: string): Promise<DeliveryProblems> =>
+  (await (await signedIn(db.maple, 'manager')).request(`/api/credits/problems/${id}`)).json
+const lateCount = async (d: Awaited<ReturnType<typeof deliver>>, received: number, role: Role = 'team_member') =>
+  assert.equal((await (await uploader(db.maple, role)).add(d.id, { kind: 'count', data: { lineId: d.line, received, settles: false } })).status, 200)
+
+test('a late count that disagrees stops a claim until a manager corrects it or goes ahead on purpose', async () => {
+  const manager = await signedIn(db.maple, 'manager')
+  const d = await deliver([{ billed: 12, received: 10 }, { name: 'Rolls', billed: 5, received: 4 }])
+  assert.deepEqual((await problemsOf(d.id)).lines.map((l) => [l.late.length, l.choices.length]), [[0, 0], [0, 0]])
+  await lateCount(d, 12, 'admin')
+  const inList = (await manager.request('/api/credits/problems')).json.problems.filter((p: any) => p.deliveryId === d.id)
+  assert.deepEqual(inList.map((p: any) => [p.item, p.late]), [['Country White Bread', true], ['Rolls', false]])
+  const [line] = (await problemsOf(d.id)).lines
+  const leo = db.person(db.maple, 'team_member').name, admin = db.person(db.maple, 'admin').name
+  assert.deepEqual(line.choices, [{ by: leo, received: 10 }, { by: admin, received: 12 }])
+  assert.deepEqual(line.counts.map((c) => [c.by, c.received, c.late]), [[leo, 10, false], [admin, 12, true]])
+  assert.match(line.late[0].text, /Counted Country White Bread: 12 cases/)
+
+  // The database refuses, whatever the screen does. The other item isn't held up.
+  const seen = line.late[0].id
+  assert.equal((await post(manager, 'claims', claimBody(d))).json.reason, 'late_change')
+  assert.equal((await post(manager, 'claims', { ...claimBody(d), note: 'Sure' })).json.reason, 'late_change')
+  assert.equal((await post(manager, 'claims', { ...claimBody(d), seen: randomUUID(), note: 'Sure' })).json.reason, 'late_change')
+  assert.equal((await post(manager, 'claims', { ...claimBody(d), seen })).json.reason, 'needs_reason')
+  await claimFor({ id: d.id, line: d.lines[1] }, { quantity: 1 })
+  // One more count arrives while the manager is deciding.
+  await lateCount(d, 11, 'manager')
+  assert.equal((await post(manager, 'claims', { ...claimBody(d), seen, note: 'Sure' })).json.reason, 'late_change')
+  const newest = (await problemsOf(d.id)).lines[0].late.at(-1)!.id
+  const made = await post(manager, 'claims', { ...claimBody(d), seen: newest, note: 'Counted it myself' })
+  assert.equal(made.status, 200)
+  const { claim, history } = await detail(made.json.claim)
+  assert.deepEqual([claim.amountCents, claim.flagged, history[0].note], [980, false, 'Counted it myself'])
+})
+
+test('a late count is settled by a correction, even to the same number, or by the same person agreeing', async () => {
+  const same = await deliver([{ billed: 12, received: 10 }])
+  await lateCount(same, 12, 'admin')
+  await correct(same, 10)
+  assert.deepEqual((await problemsOf(same.id)).lines[0].late, [])
+  assert.equal((await detail(await claimFor(same))).history[0].note, null)
+
+  const changed = await deliver([{ billed: 12, received: 10 }])
+  await lateCount(changed, 11, 'admin')
+  await correct(changed, 11)
+  await claimFor(changed, { quantity: 1 })
+
+  const agreed = await deliver([{ billed: 12, received: 10 }])
+  await lateCount(agreed, 12, 'admin')
+  await lateCount(agreed, 10, 'admin')
+  await claimFor(agreed)
+
+  const agreeing = await deliver([{ billed: 12, received: 10 }])
+  await lateCount(agreeing, 10, 'admin')
+  await claimFor(agreeing)
+
+  // Correcting only the billed number doesn't say which count is right.
+  const billed = await deliver([{ billed: 12, received: 10 }])
+  await lateCount(billed, 11, 'admin')
+  await correct(billed, null, 13)
+  assert.equal((await post(await signedIn(db.maple, 'manager'), 'claims', claimBody(billed))).json.reason, 'late_change')
+})
+
+test('late damage, a late invoice line and a late removal are warned about too', async () => {
+  const late: NewEvent[] = [
+    { kind: 'problem', data: { lineId: '', type: 'damaged', quantity: 3, note: null, expires: null, photoId: null, removed: false } },
+    { kind: 'line', data: { lineId: '', name: 'Country White Bread', billed: 10, unit: 'case' } },
+    { kind: 'line_removed', data: { lineId: '' } },
+  ]
+  for (const event of late) {
+    const d = await deliver([{ billed: 12, received: 10 }])
+    assert.equal((await d.device.add(d.id, { ...event, data: { ...event.data, lineId: d.line } } as NewEvent)).status, 200)
+    const [line] = (await problemsOf(d.id)).lines
+    assert.deepEqual([line.late.length, line.choices.length], [1, 0], event.kind)
+    const manager = await signedIn(db.maple, 'manager')
+    assert.equal((await post(manager, 'claims', claimBody(d))).json.reason, 'late_change', event.kind)
+    assert.equal((await post(manager, 'claims', { ...claimBody(d), seen: line.late[0].id, note: 'Checked' })).status, 200, event.kind)
+  }
+})
+
+test('claiming at the same moment as a late count never slips past the warning', async () => {
+  const manager = await signedIn(db.maple, 'manager')
+  for (let i = 0; i < 8; i++) {
+    const d = await deliver([{ billed: 12, received: 10 }])
+    const [, made] = await Promise.all([lateCount(d, 12, 'admin'), post(manager, 'claims', claimBody(d))])
+    if (made.status === 200) assert.equal((await detail(made.json.claim)).claim.flagged, true)
+    else assert.equal(made.json.reason, 'late_change')
+  }
+})
+
+test('a PIN learns only whether something waits for approval, and only for admins and managers', async () => {
+  const waits = async (role: Role, kind: Kind) => {
+    await as(await signedIn(db.harbor, role, kind))
+    return (await app.query('select approval_waiting() as waiting')).rows[0].waiting
+  }
+  const expect = async (now: boolean) => {
+    for (const role of roles) {
+      for (const kind of kinds) assert.equal(await waits(role, kind), now && (role === 'admin' || role === 'manager'), `${role} with ${kind}`)
+    }
+  }
+  const manager = await signedIn(db.harbor, 'manager')
+  // Another store's drafts don't count.
+  await claimFor(await deliver([{ billed: 12, received: 10 }]))
+  await expect(false)
+  const claim = await claimFor(await deliver([{ billed: 12, received: 10 }], { store: db.harbor }), {}, manager)
+  await expect(true)
+  for (const role of ['admin', 'manager', 'accounting'] as const) {
+    for (const url of ['/', '/invoices/credits']) {
+      const { text } = await (await signedIn(db.harbor, role, 'pin')).request(url)
+      assert.equal(/Something needs your approval\. Sign in with your own login to see it\./.test(text), role !== 'accounting', `${role} on ${url}`)
+      assert.doesNotMatch(text, /Valley Bakery|490|9\.80|980|claim/i, `${role} on ${url}`)
+    }
+  }
+  assert.equal((await step(claim, 'approve', {}, manager)).status, 200)
+  await expect(false)
+})
 
 test('the database reads a delivery exactly as the app does, over 400 random histories', async () => {
   // A fixed sequence, so a failure can be repeated.
@@ -782,7 +901,7 @@ async function everything(store: string) {
     ids: { claim, credit },
     look: [{ url: '' }, { url: `/claims/${claim}` }, { url: `/vendor-credits/${credit}` }] as Call[],
     manage: [
-      { url: '/problems' }, { url: '/claims', body: claimBody(fresh) }, { url: `/claims/${draft}/step`, body: { action: 'approve' } },
+      { url: '/problems' }, { url: `/problems/${fresh.id}` }, { url: '/claims', body: claimBody(fresh) }, { url: `/claims/${draft}/step`, body: { action: 'approve' } },
       { url: `/claims/${claim}/step`, body: { action: 'promise' } }, { url: `/claims/${claim}/step`, body: { action: 'deny', note: 'No' } },
       { url: `/claims/${claim}/step`, body: { action: 'reopen', note: 'Yes' } }, { url: `/claims/${draft}/step`, body: { action: 'cancel', note: 'No' } },
     ] as Call[],
@@ -828,6 +947,7 @@ test('team members, and anyone using a PIN, get no claims, costs or amounts on a
         for (const table of ['claims', 'vendor_credits', 'claim_history']) assert.equal((await app.query(`select 1 from ${table}`)).rowCount, 0, who)
         assert.equal((await app.query('select * from claimable_problems($1)', [all.problemDelivery])).rowCount, 0)
         assert.equal((await app.query('select * from claim_changes($1)', [all.ids.claim])).rowCount, 0)
+        assert.equal((await app.query('select * from late_changes($1)', [all.problemDelivery])).rowCount, 0)
         for (const [sql, values] of [...all.manageSql, ...all.moneySql]) {
           assert.equal((await app.query(sql, values)).rows[0].outcome, 'refused', `${who}: ${sql}`)
         }
