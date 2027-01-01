@@ -7,6 +7,8 @@ export const roleNames: Record<Role, string> = {
   team_member: 'Team member',
 }
 
+export const isRole = (role: unknown): role is Role => typeof role === 'string' && Object.hasOwn(roleNames, role)
+
 type Tab = { slug: string; name: string; purpose: string; roles: Role[]; adminTool?: true }
 
 const office: Role[] = ['admin', 'manager', 'accounting']

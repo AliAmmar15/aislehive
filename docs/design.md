@@ -255,6 +255,12 @@ The server decides this. Hiding something on screen is not enough.
 - With a PIN, show no claims, amounts or number of claims. Admins and managers see only "Something needs your approval. Sign in with your own login to see it.", and only when something does.
 - Credits saves nothing on the device. Without a signal, say so and keep what was typed.
 
+### Team
+
+- One row for each person, with their role and how they sign in. Opening it shows their role, link, PIN and Remove access.
+- Removing someone asks first, in an error card that says what stops and what is kept.
+- An invite link is shown once, with Copy and the phone's Share. Say that the app doesn't send it.
+
 ### Shared device sign-in
 
 - Two columns of name tiles with initials and name. Roles stay hidden until someone signs in. It must also work with 3 people or 15.

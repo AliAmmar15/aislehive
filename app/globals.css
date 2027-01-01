@@ -249,6 +249,18 @@ section.stack { margin-top: 8px; }
 .stock summary > svg { grid-column: 3; grid-row: 1 / 3; color: var(--soft); }
 .stock details[open] summary > svg { transform: rotate(180deg); }
 
+/* Stays in view, because the change may have been made far down the list. */
+.said { position: sticky; top: 8px; z-index: 2; }
+.team summary { grid-template-columns: 40px minmax(0, 1fr) 20px; }
+.team summary > svg { grid-row: 1; }
+.team summary strong { font-weight: 600; }
+.who > span { display: block; color: var(--soft); font-size: .8125rem; }
+.person-access { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.person-access > * + * { padding-top: 16px; border-top: 1px solid var(--line); }
+.person-access .panel.trouble { padding-top: 18px; border-top: 0; }
+h3 { font-size: .9375rem; font-weight: 600; }
+.danger { color: var(--red); }
+
 .paper { background: #fff; color: #0f2922; border: 1px solid var(--line); border-radius: 16px; padding: 20px; display: grid; gap: 12px; }
 .paper-mark { color: #475853; font-size: .8125rem; }
 

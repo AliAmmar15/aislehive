@@ -32,6 +32,8 @@ export const checkPin = (pin: string, stored: string) => checkPassword(withPeppe
 export const newToken = () => randomBytes(32).toString('base64url')
 export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex')
 
+export const WEAK_PIN = 'Use 4 digits that aren’t all the same or in a row, like 1111 or 1234.'
+
 export function isAcceptablePin(pin: unknown): pin is string {
   if (typeof pin !== 'string' || !/^\d{4}$/.test(pin)) return false
   const allSame = new Set(pin).size === 1
