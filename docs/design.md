@@ -128,6 +128,8 @@ Use real grocery wording, never placeholder text.
 - Seven thick rounded bars. The six days before are Fresh Mint.
 - **Today is always the last bar on the right.** Never show days that have not happened.
 - Today is Deep Pine with a lime cap, or solid lime in dark mode.
+- In the Sales tab, totals come from uploaded reports, so the last bar is the newest day with a report. It gets today's lime cap only when it is today.
+- A day without a report is a low dashed outline that says "No report", never a zero.
 - Each bar has the same thin `--control` edge.
 - Tapping another day's bar shows its day and amount. Today's total is already the big number, so it isn't repeated. Screen readers get the same numbers as a list.
 
@@ -259,6 +261,14 @@ The server decides this. Hiding something on screen is not enough.
 ### Settings
 
 - "Claims managers can approve" says what the limit is now in a full sentence, then offers Any amount or Set a limit. Recent changes show who changed it and when.
+
+### Sales
+
+- Filters: Newest, 7 days, 28 days, Everything. Days are counted back from the newest report, not from today.
+- The total card, top items, sales rung without an item, slow items, then daily totals. Every amount opens the report and row behind it.
+- Say how many days have no report whenever a total is missing some.
+- Slow items show only with at least 7 days of reports.
+- With a PIN, show no sales at all, only "Sales totals are hidden with a PIN."
 
 ### Team
 

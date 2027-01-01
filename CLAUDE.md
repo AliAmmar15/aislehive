@@ -60,4 +60,6 @@ The largest claim a manager can approve is in `approval_limits`, which is only e
 
 Products come from the register's item list. `docs/register-files.md` says what is read and which headings are guesses.
 
+Sales come from the register's sales report, through `lib/sales-import.ts` and the functions in `db/migrations/009_sales.sql`. Read them only through `current_sales_periods`, so a replaced or undone report never counts twice.
+
 Database changes go in a new file in `db/migrations`. The app's database account can only read tables. Changes go through database functions that check the session.

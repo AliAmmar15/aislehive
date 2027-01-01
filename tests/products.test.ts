@@ -6,7 +6,7 @@ import { after, before, test } from 'node:test'
 import { deflateRawSync } from 'node:zlib'
 import pg from 'pg'
 import { type Product, planImport } from '../lib/product-import.ts'
-import { decode, findHeadings, guessColumns, readAmount, readBarcode, readTable } from '../lib/register-file.ts'
+import { decode, findHeadings, guessColumns, itemHeadings, readAmount, readBarcode, readTable } from '../lib/register-file.ts'
 import { hashToken } from '../lib/secrets.ts'
 import { openWorkbook } from '../lib/xlsx.ts'
 import type { Role } from '../scripts/database.ts'
@@ -71,9 +71,9 @@ const product = (id: string, more: Partial<Product> = {}): Product =>
   ({ id, name: id, code: null, barcode: null, department: null, vendor: null, priceCents: null, costCents: null, ...more })
 function plan(text: string, existing: Product[] = []) {
   const { rows } = readTable(text)
-  const at = findHeadings(rows)
+  const at = findHeadings(rows, itemHeadings)
   let n = 0
-  return planImport(rows, at, guessColumns(rows[at ?? 0]), existing, () => `new${++n}`)
+  return planImport(rows, at, guessColumns(rows[at ?? 0], itemHeadings), existing, () => `new${++n}`)
 }
 const kindsOf = (p: ReturnType<typeof plan>) => p.problems.map((x) => `${x.row} ${x.kind}`)
 
@@ -111,8 +111,8 @@ test('commas, tabs, semicolons, quotes and older text all read the same', () => 
 
 test('headings are found under a report title, and a case cost is never taken as the cost of one', () => {
   const { rows } = readTable('Maple Street Market,,\nItem list,,\nProduct Name,UPC,Case Cost\nMilk,123456,40.00')
-  assert.equal(findHeadings(rows), 2)
-  assert.deepEqual(guessColumns(rows[2]), { name: 0, barcode: 1 })
+  assert.equal(findHeadings(rows, itemHeadings), 2)
+  assert.deepEqual(guessColumns(rows[2], itemHeadings), { name: 0, barcode: 1 })
 })
 
 test('rows that can’t both be right are all left out', () => {
