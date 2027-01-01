@@ -248,7 +248,12 @@ The server decides this. Hiding something on screen is not enough.
 
 ### Credits
 
-- One pine card for the claim that needs approval, with photos, the steps Draft, Sent, Promised, Paid, and Approve and Edit. Other claims are white rows with their status badge.
+- One pine card for the oldest draft that needs approval, with Approve and "Check it first". Other claims are white rows with their status badge, and a second badge when the delivery changed.
+- A claim's own page shows the steps Draft, Approved, Sent, Promised, Paid, with its proof and history.
+- A claim's amount can't be edited. To fix one, a manager cancels the draft and makes a new one.
+- Say "Mark as sent", never "Send". The app sends nothing to vendors yet.
+- With a PIN, show no claims, amounts or number of claims. Admins and managers see only "Something needs your approval. Sign in with your own login to see it.", and only when something does.
+- Credits saves nothing on the device. Without a signal, say so and keep what was typed.
 
 ### Shared device sign-in
 

@@ -1,6 +1,6 @@
 # Credits: what the screens can use
 
-The Credits engine has no screens yet. This lists its routes for whoever builds them. The types are in `lib/credits.ts`, which works in the browser too. The rules live in `db/migrations/005_credits.sql`.
+The screens are in `components/credits`. This lists the routes they use. The types are in `lib/credits.ts`, which works in the browser too. The rules live in `db/migrations/005_credits.sql` and `006_late_counts.sql`.
 
 All amounts are whole cents. Every route needs an admin, manager or accounting **personal** login. Anyone else, and anyone using a PIN, gets a 403 with a plain message.
 
@@ -8,7 +8,8 @@ All amounts are whole cents. Every route needs an admin, manager or accounting *
 | --- | --- | --- |
 | `GET /api/credits` | Office | `totals`, `claims`, `credits` and `vendors`. Everything open, plus the newest 100 closed ones. Totals cover everything. |
 | `GET /api/credits/problems?before=` | Admin, manager | What can be claimed, and accepted reports. 40 deliveries at a time: send `next` back as `before`. |
-| `POST /api/credits/claims` | Admin, manager | `deliveryId`, `lineId`, `type`, `quantity`, `unitCostCents`, and `reportId` for something found after finishing. Makes a draft. |
+| `GET /api/credits/problems/[id]` | Admin, manager | One delivery's problems and reports, with each line's counts, late changes, photos and claims. |
+| `POST /api/credits/claims` | Admin, manager | `deliveryId`, `lineId`, `type`, `quantity`, `unitCostCents`, and `reportId` for something found after finishing. Makes a draft. After a late change, also `seen` and `note`. |
 | `GET /api/credits/claims/[id]` | Office | The claim, its history, late changes, delivery, counts and photos. |
 | `POST /api/credits/claims/[id]/step` | Admin, manager | `action` and `note`. See below. |
 | `POST /api/credits/vendor-credits` | Office | `id`, `vendorId`, `kind`, `number`, `dated`, `amountCents`, `confirmed`. |
@@ -38,6 +39,9 @@ Office means admin, manager and accounting.
 - The browser makes the `id` for a credit or match and keeps it when trying again, so a lost answer never records money twice.
 - A refusal has a `message` to show and usually a `reason` to act on. `similar` is a warning: ask "Is this a different credit?" and send again with `confirmed: true`.
 - `flagged` means the delivery changed after the claim was made. The claim's `billed` and `received` are from when it was made; `source` has today's numbers.
+- `late` means something came in after the delivery was finished and disagrees with it. The database refuses the claim with `late_change` until a manager corrects the delivery, or sends the newest late change's ID as `seen` with a `note`. The note goes in the claim's history.
+- Choosing between two counts saves an ordinary correction through the upload queue, the same as in Deliveries. Choosing the number already showing also settles it.
+- `approval_waiting()` tells an admin or manager using a PIN only whether a draft is waiting, never what or how many.
 - When `otherProblems` is true, ask the manager to check that the same items aren't claimed twice.
 
 ## Known gaps

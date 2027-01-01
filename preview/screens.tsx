@@ -2,6 +2,7 @@ import { ArrowUpRight, Bell, Check, ChevronDown, Clock, PencilLine, Send, Triang
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import type { ReactNode } from 'react'
+import { ApprovalWaiting } from '@/components/approval-waiting'
 import { BackButton } from '@/components/back-button'
 import { Badge, Confidence } from '@/components/badges'
 import { Meter } from '@/components/meter'
@@ -50,11 +51,7 @@ function SourceLinks({ viewer, sources }: { viewer: Viewer; sources: { record: s
   )
 }
 
-/** Approving money needs the amount on screen, and a PIN never shows one. */
-function ApproveButtons({ viewer, label }: { viewer: Viewer; label: string }) {
-  if (!viewer.canSeeCosts) return <p>Use your own login to see the amount and approve.</p>
-  return <SampleButtons buttons={[{ label, look: 'mint' }, { label: 'Edit' }]} />
-}
+const ApproveButtons = () => <SampleButtons buttons={[{ label: 'Approve', look: 'mint' }, { label: 'Check it first' }]} />
 
 const Done = () => <span className="check"><Check aria-hidden size={15} strokeWidth={3} /></span>
 
@@ -74,14 +71,7 @@ export function Dashboard({ viewer }: { viewer: Viewer }) {
   let approval: ReactNode = null
   if (viewer.canApprove && !viewer.caughtUp && !viewer.canSeeCosts) {
     // A shared device says only that something is waiting, with nothing about what it is.
-    approval = (
-      <section className="approval pine-card">
-        <div className="stack-small">
-          <Badge kind="approval" />
-          <h2>Something needs your approval. Sign in with your own login to see it.</h2>
-        </div>
-      </section>
-    )
+    approval = <ApprovalWaiting />
   } else if (viewer.canApprove && !viewer.caughtUp) {
     const { invoice, line, amountCents } = claimSource(draft)
     approval = (
@@ -93,7 +83,7 @@ export function Dashboard({ viewer }: { viewer: Viewer }) {
           </h2>
         </div>
         <Link className="approval-photo" href={viewer.link(`record/${invoice.id}`)} prefetch={false}><InvoiceThumb invoice={invoice} /></Link>
-        <ApproveButtons viewer={viewer} label="Approve" />
+        <ApproveButtons />
       </NotchedCard>
     )
   }
@@ -185,13 +175,13 @@ export function Dashboard({ viewer }: { viewer: Viewer }) {
               <SalesChart days={salesDays} />
             </NotchedCard>
           )}
-          <NotchedCard className="panel amber" proof={{ name: 'Open credits', href: viewer.link('invoices/credits') }}>
+          {viewer.canSeeCosts && <NotchedCard className="panel amber" proof={{ name: 'Open credits', href: viewer.link('invoices/credits') }}>
             <div className="beside-notch">
               <h2>Open credits</h2>
-              <p className="metric">{viewer.canSeeCosts && `${dollars(openCents)} `}<small>{plural(openClaims.length, 'open claim')}</small></p>
+              <p className="metric">{dollars(openCents)} <small>{plural(openClaims.length, 'open claim')}</small></p>
             </div>
-            {viewer.canSeeCosts && <Recovered />}
-          </NotchedCard>
+            <Recovered />
+          </NotchedCard>}
           <section className="panel ask-panel">
             <h2>Ask AisleHive</h2>
             <AskBox />
@@ -220,7 +210,7 @@ function ClaimRows({ viewer, list }: { viewer: Viewer; list: Claim[] }) {
         <li key={claim.id}>
           <Link className="claim-row" href={viewer.link(`record/${claim.id}`)} prefetch={false}>
             <span>{claimSource(claim).invoice.vendor}</span>
-            {viewer.canSeeCosts && <b>{dollars(claimSource(claim).amountCents)}</b>}
+            <b>{dollars(claimSource(claim).amountCents)}</b>
             <Badge kind={claim.status} />
           </Link>
         </li>
@@ -248,7 +238,7 @@ function Proofs({ viewer, claim }: { viewer: Viewer; claim: Claim }) {
   const { invoice } = claimSource(claim)
   return (
     <div className="proofs">
-      {viewer.canSeeCosts && <Link href={viewer.link(`record/${invoice.id}`)} prefetch={false}><InvoiceThumb invoice={invoice} /><span>Invoice {invoice.number}</span></Link>}
+      <Link href={viewer.link(`record/${invoice.id}`)} prefetch={false}><InvoiceThumb invoice={invoice} /><span>Invoice {invoice.number}</span></Link>
       <Link href={viewer.link(`record/${claim.id}`)} prefetch={false}><DeliveryDrawing claim={claim} /><span>Delivery drawing</span></Link>
     </div>
   )
@@ -256,31 +246,41 @@ function Proofs({ viewer, claim }: { viewer: Viewer; claim: Claim }) {
 
 export function Credits({ viewer }: { viewer: Viewer }) {
   const featured = viewer.canApprove && !viewer.caughtUp ? draft : null
+  // A claim's details give away costs, so a PIN gets none of them, nor how many there are.
+  if (!viewer.canSeeCosts) {
+    return (
+      <Shell
+        person={person(viewer)} slug="invoices/credits" linkTo={linkTo(viewer)} dark={viewer.dark} title="Credits"
+        back={<BackButton fallback={viewer.link('invoices')} />}
+      >
+        {featured ? <ApprovalWaiting /> : <div className="card"><p>Use your own login to open this. A PIN isn’t enough.</p></div>}
+      </Shell>
+    )
+  }
   return (
     <Shell
       person={person(viewer)} slug="invoices/credits" linkTo={linkTo(viewer)} dark={viewer.dark}
-      title="Credits" subtitle={viewer.canSeeCosts ? `${dollars(openCents)} open · ${plural(openClaims.length, 'claim')}` : plural(openClaims.length, 'open claim')}
+      title="Credits" subtitle={`${dollars(openCents)} open · ${plural(openClaims.length, 'claim')}`}
       back={<BackButton fallback={viewer.link('invoices')} />}
     >
-      {!viewer.canSeeCosts && <p className="note">Amounts are hidden with a PIN. Use your own login to see them.</p>}
       {featured && (
         <NotchedCard className="approval pine-card" proof={{ name: `Open claim #${featured.number}`, href: viewer.link(`record/${featured.id}`) }}>
           <div className="approval-text beside-notch">
             <Badge kind="approval" label="Draft · Needs approval" />
             <h2>{claimSource(featured).invoice.vendor} · Claim #{featured.number}</h2>
-            {viewer.canSeeCosts && <strong className="metric">{dollars(claimSource(featured).amountCents)}</strong>}
+            <strong className="metric">{dollars(claimSource(featured).amountCents)}</strong>
             <p>{featured.item} · {claimText(featured)}</p>
           </div>
           <Proofs viewer={viewer} claim={featured} />
           <Steps claim={featured} />
-          <ApproveButtons viewer={viewer} label="Approve & send" />
+          <ApproveButtons />
         </NotchedCard>
       )}
       <section className="stack">
         <h2 className="section-title">{featured ? 'Other credits' : 'All credits'}</h2>
         <ClaimRows viewer={viewer} list={claims.filter((c) => c !== featured)} />
       </section>
-      {viewer.canSeeCosts && <Recovered />}
+      <Recovered />
     </Shell>
   )
 }
@@ -305,19 +305,19 @@ export function Ask({ viewer }: { viewer: Viewer }) {
       title="Ask" subtitle="Answers link straight to your records."
     >
       <div className="chat">
-        <p className="question">What do vendors owe us right now?</p>
+        {viewer.canSeeCosts && <><p className="question">What do vendors owe us right now?</p>
         <section className="panel answer">
           <p className="answer-kind">Verified · {plural(claimSources.length, 'source')}</p>
-          <p>{words[openClaims.length]} open claims{viewer.canSeeCosts && ` total ${dollars(openCents)}`}.</p>
+          <p>{words[openClaims.length]} open claims total {dollars(openCents)}.</p>
           <ul>
             {openClaims.map((c) => (
               <li key={c.id}>
-                <b>{claimSource(c).invoice.vendor}{viewer.canSeeCosts && `, ${dollars(claimSource(c).amountCents)}`}</b> for {c.quantity} {c.problem} {claimSource(c).line.unit}s. {claimSentence[c.status]}
+                <b>{claimSource(c).invoice.vendor}, {dollars(claimSource(c).amountCents)}</b> for {c.quantity} {c.problem} {claimSource(c).line.unit}s. {claimSentence[c.status]}
               </li>
             ))}
           </ul>
           <SourceLinks viewer={viewer} sources={claimSources} />
-        </section>
+        </section></>}
         <p className="question">Why might milk run out?</p>
         <section className="panel suggested answer">
           <p className="answer-kind">Suggested · {plural(milkSources.length, 'source')}</p>
@@ -465,6 +465,7 @@ export function SourceRecord({ viewer, id }: { viewer: Viewer; id: string }) {
   }
 
   const claim = claims.find((c) => c.id === id)
+  if (claim && !viewer.canSeeCosts) notFound()
   if (claim) {
     const { invoice: bill, line, amountCents } = claimSource(claim)
     return show('invoices', 'invoices/credits', `Claim #${claim.number}`, (
@@ -472,10 +473,10 @@ export function SourceRecord({ viewer, id }: { viewer: Viewer; id: string }) {
         <section className="panel">
           <Badge kind={claim.status} />
           <p>{claim.item}: billed {line.quantity}, {claimText(claim)}.</p>
-          {viewer.canSeeCosts && <p>{claim.quantity} × {dollars(line.unitCostCents)} = <b>{dollars(amountCents)}</b></p>}
+          <p>{claim.quantity} × {dollars(line.unitCostCents)} = <b>{dollars(amountCents)}</b></p>
           <div className="delivery"><DeliveryDrawing claim={claim} /></div>
         </section>
-        {viewer.canSeeCosts && <InvoicePaper invoice={bill} />}
+        <InvoicePaper invoice={bill} />
       </>
     ), bill.vendor)
   }
