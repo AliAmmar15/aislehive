@@ -11,7 +11,7 @@ type Item = {
 }
 
 /** The database returns no price or cost rows unless this sign-in may see them, so those fields are left out. */
-export async function listItems(session: Session): Promise<Item[]> {
+export async function listItems(session: Session, most: number | null = null): Promise<Item[]> {
   const rows = await asSession(
     session.tokenHash,
     async (db) =>
@@ -21,13 +21,13 @@ export async function listItems(session: Session): Promise<Item[]> {
            from items i
            left join item_prices p on p.item_id = i.id
            left join item_costs c on c.item_id = i.id
-           order by i.name`,
+           order by lower(i.name), i.id limit $1`, [most],
         )
       ).rows,
   )
   return rows.map(({ priceCents, costCents, ...item }) => ({
     ...item,
     ...(priceCents !== null && { priceCents }),
-    ...(costCents !== null && { costCents, profitCents: priceCents - costCents }),
+    ...(costCents !== null && { costCents, ...(priceCents !== null && { profitCents: priceCents - costCents }) }),
   }))
 }
