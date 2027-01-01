@@ -1,64 +1,20 @@
 'use client'
-import { Check, FileSpreadsheet, TriangleAlert } from 'lucide-react'
+import { Check } from 'lucide-react'
 import Link from 'next/link'
-import { useEffect, useRef, useState } from 'react'
+import { ChooseFile, type Chosen, ColumnMatches, FileLayout, useFileUpload } from '@/components/file-upload'
 import { ago } from '@/lib/deliveries'
 import { dollars } from '@/lib/money'
 import type { FileCheck } from '@/lib/products'
-import { type Columns, type Field, fieldNames, fields } from '@/lib/register-file'
+import { fields } from '@/lib/register-file'
 import { some } from './count'
 import { Changes, Problems } from './parts'
 
-type Chosen = { sheet: number | null; headingRow?: number | null; columns?: Columns }
-type Saved = { id: string; added: number; changed: number; unchanged: number; skipped: number }
-
-async function post(file: File, about: object): Promise<{ json?: any; message?: string; reason?: string; lost?: boolean }> {
-  let response: Response
-  try {
-    response = await fetch('/api/products/import', {
-      method: 'POST', body: file, signal: AbortSignal.timeout(90_000),
-      headers: { 'Content-Type': 'application/octet-stream', 'X-File': encodeURIComponent(JSON.stringify({ fileName: file.name.slice(0, 200), ...about })) },
-    })
-  } catch {
-    return { lost: true }
-  }
-  const json = await response.json().catch(() => null)
-  if (response.ok && json) return { json }
-  // An answer without a message may not be ours, so it says nothing about what was saved.
-  return json?.message ? { message: json.message, reason: json.reason } : { lost: true }
-}
+type Saved = { added: number; changed: number; unchanged: number; skipped: number }
+const chosen = ({ sheets, sheet, headingRow, columns }: FileCheck): Chosen => ({ sheet: sheets.length ? sheet : null, headingRow, columns })
 
 export function UploadItems() {
-  const [file, setFile] = useState<File | null>(null)
-  const [check, setCheck] = useState<FileCheck | null>(null)
-  const [busy, setBusy] = useState<'checking' | 'saving' | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [saved, setSaved] = useState<Saved | null>(null)
-  // The same ID is sent again after a lost reply, so nothing is saved twice.
-  const saveId = useRef('')
-  const newest = useRef(0)
-  const result = useRef<HTMLHeadingElement>(null)
-  useEffect(() => { if (saved || check) result.current?.focus() }, [saved, !!check])
-
-  async function look(at: File, chosen: Chosen, keepError = false) {
-    const turn = ++newest.current
-    setBusy('checking')
-    if (!keepError) setError(null)
-    saveId.current = crypto.randomUUID()
-    const { json, message } = await post(at, chosen)
-    if (turn !== newest.current) return
-    setBusy(null)
-    if (json) setCheck(json)
-    else setError(message ?? 'The file couldn’t be checked. Nothing was saved. Check your connection and try again.')
-    return !!json
-  }
-
-  function pick(picked: File | undefined) {
-    if (!picked) return
-    setCheck(null)
-    setFile(picked)
-    look(picked, { sheet: null })
-  }
+  const upload = useFileUpload<FileCheck, Saved>('/api/products/import', chosen)
+  const { file, check, setCheck, busy, saved, result, look, save, trouble } = upload
 
   if (saved) {
     return (
@@ -77,113 +33,23 @@ export function UploadItems() {
     )
   }
 
-  const chooser = (label: string, main: boolean) => (
-    <label className={`button ${main ? 'pine' : ''}`}>
-      {label}
-      <input className="hidden-input" type="file" disabled={busy === 'saving'} onChange={(event) => { pick(event.target.files?.[0]); event.target.value = '' }} />
-    </label>
-  )
-  const trouble = error && (
-    <section className="panel trouble" role="alert">
-      <TriangleAlert aria-hidden size={22} />
-      <p>{error}</p>
-      {file && !check && !busy && <button onClick={() => look(file, { sheet: null })}>Try again</button>}
-    </section>
-  )
-
   if (!file || !check) {
     return (
-      <>
-        {trouble}
-        <section className="panel">
-          <FileSpreadsheet aria-hidden size={28} />
-          <h2>Choose the item list from your register</h2>
-          <p>Export it as CSV or Excel (.xlsx). You’ll check how it was read first. Nothing is saved until you tap Save.</p>
-          {chooser(file ? 'Choose another file' : 'Choose a file', !file)}
-        </section>
-        {busy && (
-          <div aria-busy="true">
-            <p role="status" className="note">Reading {file?.name}…</p>
-            <div className="shapes" aria-hidden><i /><i /><i className="shape-card" /></div>
-          </div>
-        )}
-      </>
+      <ChooseFile upload={upload} title="Choose the item list from your register">
+        <p>Export it as CSV or Excel (.xlsx). You’ll check how it was read first. Nothing is saved until you tap Save.</p>
+      </ChooseFile>
     )
   }
 
-  const { columns, columnChoices, headingRow, sheets, sheet, firstRows, preview, sameFile } = check
-  const current: Chosen = { sheet: sheets.length ? sheet : null, headingRow, columns }
-  const setColumn = (field: Field, value: string) => {
-    const next: Columns = { ...columns }
-    delete next[field]
-    if (value !== '') {
-      // One column holds one thing, so choosing it here takes it from where it was.
-      for (const other of fieldNames) if (next[other] === Number(value)) delete next[other]
-      next[field] = Number(value)
-    }
-    setCheck({ ...check, columns: next })
-    look(file, { ...current, columns: next })
-  }
-
-  async function save() {
-    setBusy('saving')
-    setError(null)
-    const { json, message, reason } = await post(file!, { ...current, save: { id: saveId.current, basedOn: check!.basedOn } })
-    if (json) return setSaved({ id: saveId.current, ...json })
-    setBusy(null)
-    setError(message ?? 'The connection was lost, so we don’t know if this was saved. Tap Save again. It won’t be saved twice.')
-    if (reason === 'changed') await look(file!, current, true)
-  }
-
+  const { preview, sameFile } = check
   return (
     <>
-      <section className="panel">
-        <h2 tabIndex={-1} ref={result}>{file.name}</h2>
-        <p className="note">Check each match below. Change any that are wrong.</p>
-        {sheets.length > 1 && (
-          <label>
-            Sheet
-            <select value={sheet} disabled={!!busy} onChange={(event) => look(file, { sheet: Number(event.target.value) })}>
-              {sheets.map((name, i) => <option key={i} value={i}>{name}</option>)}
-            </select>
-          </label>
-        )}
-        <label>
-          Column headings
-          <select
-            value={headingRow ?? ''} disabled={!!busy}
-            onChange={(event) => look(file, { sheet: current.sheet, headingRow: event.target.value === '' ? null : Number(event.target.value) })}
-          >
-            <option value="">This file has no headings</option>
-            {firstRows.map((row, i) => row && <option key={i} value={i}>Row {i + 1}: {row}</option>)}
-          </select>
-        </label>
-        {chooser('Choose another file', false)}
-      </section>
-
-      <section className="panel">
-        <h2>Columns</h2>
-        {check.remembered && <p className="note">Matched the same way as last time.</p>}
-        {fieldNames.map((field) => {
-          const at = columns[field]
-          return (
-            <label key={field}>
-              {fields[field]}{field === 'name' && ' (needed)'}
-              <select value={at ?? ''} disabled={busy === 'saving'} onChange={(event) => setColumn(field, event.target.value)} aria-describedby={`${field}-examples`}>
-                <option value="">Not in this file</option>
-                {columnChoices.map(({ heading, examples }, i) => (
-                  <option key={i} value={i}>{heading || `Column ${i + 1}`}{!heading && examples[0] ? `: ${examples[0]}` : ''}</option>
-                ))}
-              </select>
-              <span className="note" id={`${field}-examples`}>
-                {at !== undefined && (columnChoices[at]?.examples.length ? `Such as ${columnChoices[at].examples.join(' · ')}` : 'This column is empty.')}
-                {at === undefined && field === 'size' && 'Added to the end of the name.'}
-                {at === undefined && field === 'cost' && 'Use the cost of one, not of a case.'}
-              </span>
-            </label>
-          )
-        })}
-      </section>
+      <FileLayout upload={upload} view={check} look={look} />
+      <ColumnMatches
+        fields={fields} needed={['name']} check={check} saving={busy === 'saving'}
+        hints={{ size: 'Added to the end of the name.', cost: 'Use the cost of one, not of a case.' }}
+        onChange={(columns) => { setCheck({ ...check, columns }); look({ ...chosen(check), columns }) }}
+      />
 
       {!preview && (
         <section className="panel amber"><h2>Which column is the name?</h2><p>Choose it above to see your products.</p></section>
