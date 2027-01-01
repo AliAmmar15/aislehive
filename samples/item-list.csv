@@ -1,0 +1,15 @@
+Item Number,UPC,Description,Size,Department,Vendor,Retail,Unit Cost
+1001,0049000000111,"Whole milk, 1 gal",,Dairy,Oak Dairy,4.49,3.38
+1002,0049000000128,Sourdough loaf,24 oz,Bakery,Valley Bakery,$5.99,3.90
+1003,0049000000135,Strawberry yogurt,6 oz,Dairy,Oak Dairy,1.49,0.975
+1004,0049000000142,"Sparkling Water, 12 pack",,Drinks,Sunrise Beverage,6.99,3.85
+1005,0049000000159,Long Grain Rice,2 lb,Grocery,Metro Dry Goods,3.49,1.90
+1006,4.90E+11,Olive Oil,17 oz,Grocery,Metro Dry Goods,12.99,8.40
+1007,0049000000173,Black beans,15 oz,Grocery,Metro Dry Goods,2/3.00,0.84
+1008,0049000000180,Brown eggs,dozen,Dairy,Oak Dairy,4.89,42.24
+1009,0049000000197,Birthday candles,,Grocery,,0.00,
+1010,4062,Cucumber,,Produce,Harbor Produce,0.99,0.48
+1011,0049000000210,Paper towels,,Household,Metro Dry Goods,7.99,5.10
+1011,0049000000227,Paper napkins,,Household,Metro Dry Goods,3.99,2.20
+1012,0049000000234,,,Household,,2.99,1.00
+,,Total items,,,,,

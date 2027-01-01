@@ -486,3 +486,12 @@ dialog::backdrop { background: #0f292299; }
   .columns > .beside { grid-column: 2; grid-row: 1 / 3; }
   .ask-panel { display: grid; }
 }
+
+/* Products */
+.amounts { flex: none; text-align: right; }
+.product-search { display: grid; gap: 8px; }
+.pages { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--soft); }
+.plan-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: 8px 16px; color: var(--on-pine-soft); }
+.plan-counts strong { display: block; color: #fff; font: 700 1.5rem/1.2 var(--heading); }
+.pine-card .trouble { color: var(--ink); }
+.pine-card .trouble p { color: var(--ink); }
