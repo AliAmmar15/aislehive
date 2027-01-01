@@ -112,6 +112,7 @@ section.stack { margin-top: 8px; }
 .pine-card { position: relative; isolation: isolate; color: var(--on-pine); border-radius: 24px; padding: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .pine-card:not(.notched) { background: radial-gradient(circle at 100% 0%, var(--hero-glow), transparent 60%) var(--hero); border: 1px solid var(--hero-line); }
 .pine-card :is(p, .note, .meta) { color: var(--on-pine-soft); }
+.pine-card .metric { color: var(--on-pine); }
 .pine-card :focus-visible { outline-color: var(--mint); }
 .pine-card :is(button, .button) { background: var(--on-pine-button); border-color: transparent; color: #fff; }
 .pine-card .mint { background: var(--mint); color: var(--on-bright); }
@@ -165,6 +166,7 @@ section.stack { margin-top: 8px; }
 .sales-bars i { align-self: end; width: min(100%, 26px); border-radius: 8px; background: var(--mint); border: 1px solid var(--control); }
 .sales-bars .today i { background: linear-gradient(var(--lime) 14px, var(--pine) 14px); }
 [data-theme='dark'] .sales-bars .today i { background: var(--lime); }
+.sales-bars .unknown i { background: none; border-style: dashed; }
 .sales-bars [aria-pressed='true'] { background: none; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 
 /* Badges */

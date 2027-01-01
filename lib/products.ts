@@ -1,56 +1,15 @@
 import 'server-only'
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import type { PoolClient } from 'pg'
 import { asSession } from './db'
 import { aboutCosts, type Plan, planImport, type Problem, type Product, type SaveRow } from './product-import'
-import {
-  clean, type Columns, decode, findHeadings, guessColumns, readTable, type Table,
-} from './register-file'
+import { type Columns, guessColumns, itemHeadings } from './register-file'
 import type { Session } from './session'
-import { isZip, openWorkbook } from './xlsx'
+import { type FileChoices, FileProblem, type FileView, openFile, viewOf } from './uploaded-file'
 
-// Reading an uploaded file ----------------------------------------------------------
-
-export const LARGEST_FILE = 5_000_000
-const MOST_ROWS = 50_000
-const MOST_COLUMNS = 200
 const KEPT_PROBLEMS = 200
 
-/** A message for the person, saying why a file can't be used. */
-export class FileProblem extends Error {}
-
-function readFile(bytes: Buffer, wantedSheet: number | null): { rows: Table; sheets: string[]; sheet: number } {
-  if (!bytes.length) throw new FileProblem('This file is empty.')
-  if (isZip(bytes)) {
-    let sheets, tables: Table[]
-    try {
-      sheets = openWorkbook(bytes)
-      if (wantedSheet !== null && !sheets[wantedSheet]) throw new FileProblem('That sheet isn’t in the file.')
-      tables = wantedSheet !== null ? [sheets[wantedSheet].read()] : sheets.slice(0, 20).map((sheet) => sheet.read())
-    } catch (error) {
-      if (error instanceof FileProblem) throw error
-      throw new FileProblem('This Excel file couldn’t be read. Open it in Excel or Google Sheets, save it as CSV and choose that file.')
-    }
-    // The item list is the sheet with the most headings we recognize.
-    const found = tables.map((rows) => {
-      const at = findHeadings(rows)
-      return at === null ? 0 : Object.keys(guessColumns(rows[at])).length
-    })
-    const best = found.indexOf(Math.max(...found))
-    return { rows: tables[best], sheets: sheets.map((s) => s.name.slice(0, 100)), sheet: wantedSheet ?? best }
-  }
-  const start = bytes.subarray(0, 2000).toString('latin1')
-  if (start.startsWith('\xd0\xcf\x11\xe0')) {
-    throw new FileProblem('This is an older Excel file (.xls). Open it in Excel or Google Sheets, save it as CSV or .xlsx and choose that file.')
-  }
-  const text = start.startsWith('%PDF') || /^\s*<(!doctype|html|table|\?xml)/i.test(start.replace(/^\xef\xbb\xbf/, '')) ? null : decode(bytes)
-  if (text === null) throw new FileProblem('This isn’t a file AisleHive can read. Export the item list as CSV or Excel (.xlsx).')
-  const { rows, openQuote } = readTable(text)
-  if (openQuote) throw new FileProblem(`A quote mark that starts on row ${openQuote} never ends, so the rows after it can’t be read safely. Fix that row and choose the file again.`)
-  return { rows, sheets: [], sheet: 0 }
-}
-
-export type Choices = { sheet: number | null; headingRow?: number | null; columns?: Columns }
+export type Choices = FileChoices & { columns?: Columns }
 
 const productColumns = `
   i.id, i.name, i.code, i.barcode, i.department, i.vendor_name as vendor,
@@ -58,15 +17,11 @@ const productColumns = `
   from items i left join item_prices p on p.item_id = i.id left join item_costs c on c.item_id = i.id`
 
 async function prepare(db: PoolClient, bytes: Buffer, choices: Choices) {
-  const { rows, sheets, sheet } = readFile(bytes, choices.sheet)
-  if (rows.length > MOST_ROWS) throw new FileProblem('This file has more than 50,000 rows. Split it into smaller files.')
-  const headingRow = choices.headingRow === undefined ? findHeadings(rows) : choices.headingRow
-  const width = Math.min(MOST_COLUMNS, rows.reduce((most, row) => Math.max(most, row.length), 0))
-  const headings = headingRow === null ? [] : Array.from({ length: width }, (_, i) => clean(rows[headingRow]?.[i]).slice(0, 100))
+  const open = openFile(bytes, choices, itemHeadings, 'item list')
+  const { rows, headingRow, width, headings, fileHash } = open
 
   // The newest upload is read before the products. If another one lands in between, saving is refused.
   const latest = (await db.query('select id from item_imports order by seq desc limit 1')).rows[0]?.id as string | undefined
-  const fileHash = createHash('sha256').update(bytes).digest('hex')
   const same = (await db.query(
     'select id, at from item_imports where file_hash = $1 order by seq desc limit 1', [fileHash],
   )).rows[0]
@@ -76,12 +31,12 @@ async function prepare(db: PoolClient, bytes: Buffer, choices: Choices) {
        where m.headings = $1::jsonb order by f.seq desc limit 1`, [JSON.stringify(headings)],
     )).rows[0]?.columns as Columns | undefined
     : undefined
-  const columns = choices.columns ?? remembered ?? guessColumns(headings)
+  const columns = choices.columns ?? remembered ?? guessColumns(headings, itemHeadings)
   if (Object.values(columns).some((at) => at >= width)) throw new FileProblem('That column isn’t in the file.')
   const existing = (await db.query(`select ${productColumns}`)).rows as Product[]
   const plan = columns.name === undefined ? null : planImport(rows, headingRow, columns, existing, randomUUID)
   return {
-    rows, sheets, sheet, headingRow, width, headings, latest: latest ?? null, fileHash, columns, plan,
+    open, headings, latest: latest ?? null, fileHash, columns, plan,
     remembered: !!remembered,
     sameFile: same ? { at: same.at.toISOString() as string, newest: same.id === latest } : null,
   }
@@ -93,11 +48,7 @@ export type Preview = Omit<Plan, 'save' | 'problems' | 'changes'> & {
   problems: Problem[]; problemCount: number
   changes: Plan['changes']; changeCount: number
 }
-export type FileCheck = {
-  sheets: string[]; sheet: number; headingRow: number | null
-  /** The first rows, for choosing where the headings are. */
-  firstRows: string[]
-  columnChoices: { heading: string; examples: string[] }[]
+export type FileCheck = FileView & {
   columns: Columns; remembered: boolean
   basedOn: string | null
   sameFile: { at: string; newest: boolean } | null
@@ -106,16 +57,10 @@ export type FileCheck = {
 
 /** Reads the file and says what it would change. Saves nothing. */
 export async function checkFile(session: Session, bytes: Buffer, choices: Choices): Promise<FileCheck> {
-  const { rows, width, headings, plan, latest, sheets, sheet, headingRow, columns, remembered, sameFile } =
+  const { open, plan, latest, columns, remembered, sameFile } =
     await asSession(session.tokenHash, (db) => prepare(db, bytes, choices))
-  const body = rows.slice(headingRow === null ? 0 : headingRow + 1, 200)
   return {
-    sheets, sheet, headingRow, columns, remembered, sameFile, basedOn: latest,
-    firstRows: rows.slice(0, 20).map((row) => row.map(clean).filter(Boolean).join(' · ').slice(0, 80)),
-    columnChoices: Array.from({ length: width }, (_, i) => ({
-      heading: headings[i] ?? '',
-      examples: body.map((row) => clean(row[i]).slice(0, 40)).filter(Boolean).slice(0, 3),
-    })),
+    ...viewOf(open), columns, remembered, sameFile, basedOn: latest,
     preview: plan && {
       added: plan.added, changed: plan.changed, unchanged: plan.unchanged, skipped: plan.skipped, missing: plan.missing,
       rounded: plan.rounded, noPrice: plan.noPrice, wholePrices: plan.wholePrices, ready: plan.save.length,
@@ -144,6 +89,8 @@ export async function saveFile(session: Session, bytes: Buffer, fileName: string
         JSON.stringify(plan.problems.filter((p) => !aboutCosts.includes(p.kind)).slice(0, KEPT_PROBLEMS)),
       ],
     )
+    // Sales that were waiting for these products join them now.
+    if (rows[0].outcome === 'done') await db.query('select link_sales()')
     const outcome = rows[0].outcome as 'done' | 'refused' | 'id_used' | 'changed' | 'empty'
     return { outcome, counts: outcome === 'done' ? await saved() as Counts : null }
   })

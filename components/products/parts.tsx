@@ -15,7 +15,10 @@ function useFirst<T>(list: T[]) {
   }
 }
 
-export function Problems({ problems, total = problems.length }: { problems: Problem[]; total?: number }) {
+/** Pass `text` for a file that isn't an item list. */
+export function Problems({ problems, total = problems.length, text = problemText }: {
+  problems: (Omit<Problem, 'kind'> & { kind: string })[]; total?: number; text?: Record<string, string>
+}) {
   const { shown, more, all } = useFirst(problems)
   if (!problems.length) return null
   return (
@@ -26,7 +29,7 @@ export function Problems({ problems, total = problems.length }: { problems: Prob
           <li key={i}>
             <div>
               <strong>Row {p.row}{p.name && `: ${p.name}`}</strong>
-              <span>{p.skipped ? 'Left out. ' : ''}{problemText[p.kind]}</span>
+              <span>{p.skipped ? 'Left out. ' : ''}{text[p.kind]}</span>
             </div>
           </li>
         ))}
