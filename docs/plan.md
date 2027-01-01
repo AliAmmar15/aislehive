@@ -320,9 +320,9 @@ Price changes sent to the register, automatic ordering, demand forecasting, staf
 
 1. **Real files:** collect item lists, sales reports and invoices from at least three stores. Done when we know which fields actually exist.
 2. **Foundation:** accounts, stores, roles, PIN sign-in and separated store data. Done when one store cannot see another’s records.
-3. **Deliveries:** photo capture, invoice reading, counting and offline saving. Done when 20 real invoices go through start to finish.
-4. **Review:** totals check, item matching and case sizes. Done when a corrected match is remembered on the next invoice.
-5. **Credits:** claims, sending, replies and status. Done when a shortage can be followed through to paid.
+3. **Deliveries:** photo capture, typed invoice lines, counting and offline saving. Done when a delivery goes from photo to finished without a signal.
+4. **Credits:** claims, replies, vendor credits and status. Sending from the app comes later. Done when a shortage can be followed through to paid.
+5. **AI invoice reading and Review:** invoice reading, totals check, item matching and case sizes. Done when 20 real invoices go through start to finish, and a corrected match is remembered on the next invoice.
 6. **POS data:** file import first, then Clover, with the unitemized-sales check. Done when a day of sales matches the register’s own report.
 7. **Inventory:** counts, waste log and stock estimates. Done when estimates for 20 items are compared with a recount.
 8. **AI manager:** the connections above, Dashboard, alerts and Ask. Done when every alert and answer opens its proof.

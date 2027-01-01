@@ -31,6 +31,9 @@ export function Detail({ tools, frame, id, shown, record, viewOnly }: Props) {
   const counted = lines.filter((l) => l.received !== null).length
   // The arrow needs a saved invoice photo and someone who may open it.
   const invoice = canOpenPhotos(person) ? pages.find((p) => photoPlace(shown, p.photoId) === 'Saved') : undefined
+  // Claims are made from what the server has, so the button waits until everything here has uploaded.
+  const mayClaim = finishedAt && canManage(person) && !viewOnly && !delivery.history.some((h) => h.waiting)
+    && (delivery.reports.some((r) => r.decision?.accepted) || problems.some((l) => l.problems.some((p) => p.type !== 'extra')))
   const mayWork = canReceive(person) && !viewOnly
   const step = !pages.length && !delivery.noPhoto ? 'photos' : !lines.length ? 'lines' : counted < lines.length ? 'count' : 'review'
 
@@ -59,6 +62,7 @@ export function Detail({ tools, frame, id, shown, record, viewOnly }: Props) {
             </button>
           )}
         </NotchedCard>
+        {mayClaim && <a className="button pine" href={`/invoices/credits?delivery=${id}`}>Start a claim</a>}
         <Counting names={record?.counting ?? []} />
         {heldCards}
         {pages.filter((p) => p.wanted).map((page) => (
