@@ -1,0 +1,46 @@
+# Credits: what the screens can use
+
+The Credits engine has no screens yet. This lists its routes for whoever builds them. The types are in `lib/credits.ts`, which works in the browser too. The rules live in `db/migrations/005_credits.sql`.
+
+All amounts are whole cents. Every route needs an admin, manager or accounting **personal** login. Anyone else, and anyone using a PIN, gets a 403 with a plain message.
+
+| Route | Who | What it does |
+| --- | --- | --- |
+| `GET /api/credits` | Office | `totals`, `claims`, `credits` and `vendors`. Everything open, plus the newest 100 closed ones. Totals cover everything. |
+| `GET /api/credits/problems?before=` | Admin, manager | What can be claimed, and accepted reports. 40 deliveries at a time: send `next` back as `before`. |
+| `POST /api/credits/claims` | Admin, manager | `deliveryId`, `lineId`, `type`, `quantity`, `unitCostCents`, and `reportId` for something found after finishing. Makes a draft. |
+| `GET /api/credits/claims/[id]` | Office | The claim, its history, late changes, delivery, counts and photos. |
+| `POST /api/credits/claims/[id]/step` | Admin, manager | `action` and `note`. See below. |
+| `POST /api/credits/vendor-credits` | Office | `id`, `vendorId`, `kind`, `number`, `dated`, `amountCents`, `confirmed`. |
+| `GET /api/credits/vendor-credits/[id]` | Office | One credit and its history. |
+| `POST /api/credits/vendor-credits/[id]/void` | Office | `note`. Only when nothing is matched. |
+| `POST /api/credits/matches` | Office | `id`, `claimId`, `creditId`, `amountCents`. |
+| `POST /api/credits/matches/[id]/undo` | Office | `note`. |
+
+Office means admin, manager and accounting.
+
+## Steps
+
+| Action | From | To |
+| --- | --- | --- |
+| `approve` | Draft | Approved |
+| `send` | Approved | Sent. The manager sent it themselves; the app sends nothing. |
+| `promise` | Sent | Promised |
+| `deny` | Sent, Promised, Partly paid | Denied. On a partly paid claim, this closes the rest and keeps the payments. |
+| `reopen` | Denied | Sent, or Partly paid if money is matched |
+| `cancel` | Any open state with no money matched | Cancelled. The problem can be claimed again. |
+| `keep` | Flagged | Clears the flag. Send the last ID in `changes` as `seen`. |
+
+`deny`, `reopen`, `cancel` and `keep` need a `note`. Paid and Partly paid come only from matches.
+
+## Good to know
+
+- The browser makes the `id` for a credit or match and keeps it when trying again, so a lost answer never records money twice.
+- A refusal has a `message` to show and usually a `reason` to act on. `similar` is a warning: ask "Is this a different credit?" and send again with `confirmed: true`.
+- `flagged` means the delivery changed after the claim was made. The claim's `billed` and `received` are from when it was made; `source` has today's numbers.
+- When `otherProblems` is true, ask the manager to check that the same items aren't claimed twice.
+
+## Known gaps
+
+- **No approval limit yet.** The plan lets managers approve only up to the admin's limit. For now, a manager can approve any amount, including their own claim, because nothing is sent automatically. Build the limit, enforced in the database, before the app sends anything itself.
+- A typed cost isn't checked against the invoice. That can come with invoice reading.
