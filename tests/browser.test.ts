@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { sampleLines, sampleVendor } from '../samples/invoice-20-lines.ts'
 import { begin, blurry, db, enterLines, openDeliveries, ownLogin, phone, pin, shot, skip, takePhoto, uploaded, web } from './phone.ts'
+import { dashboard } from './setup.ts'
 import { startWeakLink } from './setup.ts'
 
 test('a 20-line delivery, losing the signal halfway, on a shared device', { skip }, async () => {
@@ -164,7 +165,7 @@ test('“No signal” opens by itself after a failed retry, and when the browser
     await page.getByLabel('Email').fill(person.email)
     await page.getByLabel('Password').fill(person.password)
     await page.getByRole('button', { name: 'Sign in' }).click()
-    await page.getByRole('heading', { name: 'Dashboard' }).waitFor()
+    await dashboard(page)
     await openDeliveries(page, link.site)
     await context.clearCookies()
 
@@ -255,7 +256,7 @@ test('a report after finishing goes from a team member to a manager', { skip }, 
       (4, 'finish', '{}'::jsonb)) e (n, kind, data) order by e.n`)
   const manager = await phone()
   await ownLogin(manager.page, db.harbor, 'manager')
-  await manager.page.getByText('something found after finishing to check').waitFor()
+  await manager.page.getByText(/^Something was found after the .+ delivery was finished\.$/).waitFor()
   await manager.page.goto(`${web.site}/deliveries`)
   await manager.page.getByRole('button', { name: /Lakeside.*Driver’s answer missing/s }).waitFor()
   await shot(manager.page, '27-list')

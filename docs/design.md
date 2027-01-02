@@ -225,7 +225,14 @@ The server decides this. Hiding something on screen is not enough.
 
 - Greeting, one short line, one pine approval card, then cream and mint cards, then Sales and Open credits, then Handled for you.
 - The number in "Three things need you today" matches the things shown.
-- Laptops use a wide column beside a narrower one, about 60/40, with a small Ask box on the right.
+- Laptops use a wide column beside a narrower one, about 60/40, with a small Ask box on the right. The Ask box waits until Ask is built.
+- Seven things at most, and a line says how many more are waiting. Other claims to approve share one row under the pine card.
+- Every card opens the delivery, claim or list behind it. One delivery or claim is named, and several are counted.
+- The sales total is the newest day with a report. It says "Sales today" only when that day is today.
+- "Handled for you" lists only what the app really did in the last week, such as filing an invoice photo with its delivery.
+- A team member's pine card is the newest open delivery, with "Carry on". Start a delivery is below it.
+- With a PIN, show delivery cards and the waiting approval, and say that sales and costs are hidden.
+- It looks for news every minute, and when the person or the signal comes back.
 
 ### Count a delivery
 

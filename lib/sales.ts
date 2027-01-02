@@ -179,6 +179,18 @@ export type Slow = { id: string; name: string; units: number | null; cents: numb
 
 const shareOf = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 1000) / 10 : null)
 
+export type ChartDay = { date: string; day: string; cents: number | null }
+/** The seven days ending on one. A day without its own total is unknown, never zero. Null with fewer than two totals. */
+export async function weekEnding(db: PoolClient, to: string): Promise<ChartDay[] | null> {
+  const days = (await db.query(
+    `select starts_on::text as day, total_cents::float8 as cents from current_sales_periods where starts_on = ends_on and starts_on > $1 and starts_on <= $2`, [addDays(to, -7), to],
+  )).rows as { day: string; cents: number }[]
+  const byDay = new Map(days.map((d) => [d.day, d.cents]))
+  return days.length > 1
+    ? Array.from({ length: 7 }, (_, i) => addDays(to, i - 6)).map((date) => ({ date, day: weekday(date), cents: byDay.get(date) ?? null }))
+    : null
+}
+
 /** Everything on the Sales screen. Null until a report is saved. The database refuses anyone who may not see sales. */
 export const getSales = (session: Session, wanted: Span | null) =>
   asSession(session.tokenHash, async (db) => {
@@ -234,15 +246,8 @@ export const getSales = (session: Session, wanted: Span | null) =>
       slow = { items: rows.map(({ none, ...item }) => item), none: rows[0]?.none ?? 0 }
     }
 
-    // The chart's days end on the newest one. A day without its own total is unknown, never zero.
-    // Shown only beside the same seven days' total.
-    const week = span === 7 && newest.from === newest.to ? (await db.query(
-      `select starts_on::text as day, total_cents::float8 as cents from current_sales_periods where starts_on = ends_on and starts_on > $1`, [addDays(to, -7)],
-    )).rows as { day: string; cents: number }[] : []
-    const byDay = new Map(week.map((d) => [d.day, d.cents]))
-    const chart = week.length > 1
-      ? Array.from({ length: 7 }, (_, i) => addDays(to, i - 6)).map((date) => ({ date, day: weekday(date), cents: byDay.get(date) ?? null }))
-      : null
+    // The chart's days end on the newest one. Shown only beside the same seven days' total.
+    const chart = span === 7 && newest.from === newest.to ? await weekEnding(db, to) : null
     const noItemCents = departments.reduce((sum, d) => sum + d.noItemCents, 0)
     const hasProducts = (await db.query('select exists (select 1 from items) as any')).rows[0].any as boolean
     return {

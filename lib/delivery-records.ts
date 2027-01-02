@@ -96,6 +96,16 @@ export const getDelivery = (session: Session, id: string): Promise<DeliveryRecor
     return record.events.length || record.held.length ? record : null
   })
 
-export const deliveryAlerts = (session: Session): Promise<DeliveryList['alerts']> =>
-  asSession(session.tokenHash, async (db) =>
-    (await db.query(ALERTS)).rows[0] ?? null)
+/** How many deliveries are open, and the newest of them. */
+export async function openDeliveries(db: PoolClient, most: number) {
+  const { rows } = await db.query(
+    `select d.id, (count(*) over ())::int as all from deliveries d where d.finished_at is null
+       and exists (select 1 from delivery_events e where e.delivery_id = d.id and e.kind = 'start' and e.status = 'accepted')
+     order by d.created_at desc limit $1`, [most],
+  )
+  const newest = (await records(db, rows.map((r) => r.id))).flatMap((record) => {
+    const delivery = buildDelivery(record.events)
+    return delivery ? [{ id: record.id, delivery, counting: record.counting }] : []
+  })
+  return { all: (rows[0]?.all ?? 0) as number, newest }
+}

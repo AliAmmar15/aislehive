@@ -3,7 +3,7 @@ import type { DeliveryList } from '@/lib/delivery-types'
 
 const say = (n: number, one: string, many: string) => (n ? `${n} ${n === 1 ? one : many}` : null)
 
-export function DeliveryAlerts({ alerts, link }: { alerts: DeliveryList['alerts']; link?: boolean }) {
+export function DeliveryAlerts({ alerts }: { alerts: DeliveryList['alerts'] }) {
   const lines = alerts ? [
     say(alerts.held, 'delivery has work held for your decision.', 'deliveries have work held for your decision.'),
     say(alerts.reports, 'delivery has something found after finishing to check.', 'deliveries have something found after finishing to check.'),
@@ -15,7 +15,6 @@ export function DeliveryAlerts({ alerts, link }: { alerts: DeliveryList['alerts'
     <section className="panel amber" aria-label="Deliveries to look at">
       <span className="badge review"><TriangleAlert aria-hidden size={14} strokeWidth={2.2} />Check deliveries</span>
       <ul className="stack-small">{lines.map((line) => <li key={line}>{line}</li>)}</ul>
-      {link && <a className="button" href="/deliveries">Open Deliveries</a>}
     </section>
   )
 }

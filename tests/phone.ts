@@ -6,7 +6,7 @@ import { after, before } from 'node:test'
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright-core'
 import { sampleLines, sampleVendor } from '../samples/invoice-20-lines.ts'
 import type { Role } from '../scripts/database.ts'
-import { chrome, madeUpDatabase, startWeb } from './setup.ts'
+import { chrome, dashboard, madeUpDatabase, startWeb } from './setup.ts'
 
 // Uses the real screens in Chrome, with a pretend camera pointed at the made-up invoice.
 // Each test file that imports this gets its own database, web server and browsers.
@@ -59,7 +59,7 @@ export async function pin(page: Page, store: string, role: Role, alreadyThere = 
   if (!alreadyThere) await page.goto(`${web.site}/sign-in`)
   await page.getByRole('button', { name: person.name }).click()
   for (const digit of person.pin) await page.getByRole('button', { name: digit, exact: true }).click()
-  await page.getByRole('heading', { name: 'Dashboard' }).waitFor()
+  await dashboard(page)
 }
 export async function ownLogin(page: Page, store: string, role: Role) {
   const person = db.person(store, role)
@@ -67,7 +67,7 @@ export async function ownLogin(page: Page, store: string, role: Role) {
   await page.getByLabel('Email').fill(person.email)
   await page.getByLabel('Password').fill(person.password)
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await page.getByRole('heading', { name: 'Dashboard' }).waitFor()
+  await dashboard(page)
 }
 export const shot = async (page: Page, name: string) => {
   if (shots) await page.screenshot({ path: path.join(shots, `${name}.png`) })

@@ -6,6 +6,7 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import pg from 'pg'
+import type { Page } from 'playwright-core'
 import { addMadeUpStores, migrate, newSecrets, type Role, startDatabase } from '../scripts/database.ts'
 
 /** Chrome, if this computer has it. */
@@ -13,6 +14,9 @@ export const chrome = [
   process.env.CHROME_PATH, '/opt/pw-browsers/chromium', '/usr/bin/google-chrome', '/usr/bin/chromium',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', 'C:/Program Files/Google/Chrome/Application/chrome.exe',
 ].find((file) => file && existsSync(file))
+
+/** The Dashboard greets the person by name, and says more once it is running on their device. */
+export const dashboard = (page: Page) => page.getByRole('heading', { level: 1, name: /^(Hello|Good (morning|afternoon|evening)), / }).waitFor()
 
 export async function freePort() {
   const server = createServer()

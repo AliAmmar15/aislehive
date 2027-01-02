@@ -12,9 +12,10 @@ type Day = {
 
 /**
  * Seven days, oldest first. Today's total is already on the card, so the line above the bars is only for other days.
+ * "lastIsShown" says the same when the last day has a date.
  * With dates, the last day is the newest one reported, and only looks like today when it is. Every bar reads out its day and amount.
  */
-export function SalesChart({ days }: { days: Day[] }) {
+export function SalesChart({ days, lastIsShown }: { days: Day[]; lastIsShown?: boolean }) {
   const last = days.length - 1
   const [shown, setShown] = useState(last)
   const [isToday, setIsToday] = useState(!days[last].date)
@@ -25,7 +26,7 @@ export function SalesChart({ days }: { days: Day[] }) {
   const amount = ({ cents }: Day) => (cents === null ? 'No report' : wholeDollars(cents))
   return (
     <div className="sales">
-      <p className="note" aria-hidden>{(shown < last || days[last].date) && <>{name(shown)}: <b>{amount(days[shown])}</b></>}</p>
+      <p className="note" aria-hidden>{(shown < last || (days[last].date && !lastIsShown)) && <>{name(shown)}: <b>{amount(days[shown])}</b></>}</p>
       <ul className="sales-bars" aria-label={isToday ? 'Sales for the last seven days' : 'Sales for the newest seven days'}>
         {days.map((d, i) => (
           <li key={d.day}>

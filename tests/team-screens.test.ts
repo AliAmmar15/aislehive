@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Page } from 'playwright-core'
 import { db, ownLogin, phone, pin, shot, skip, web } from './phone.ts'
+import { dashboard } from './setup.ts'
 
 const fits = async (page: Page, what: string) =>
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${what} scrolls sideways`)
@@ -45,7 +46,7 @@ test('an admin adds someone, sends a link, changes their role and removes them',
   await theirs.page.getByLabel('Password', { exact: true }).fill('a long enough one')
   await shot(theirs.page, 'team-05-invite')
   await theirs.page.getByRole('button', { name: 'Save and sign in' }).click()
-  await theirs.page.getByRole('heading', { name: 'Dashboard' }).waitFor()
+  await dashboard(theirs.page)
   const late = await phone()
   await late.page.goto(link)
   await late.page.getByRole('heading', { name: 'This link doesn’t work' }).waitFor()

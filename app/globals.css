@@ -509,3 +509,11 @@ dialog::backdrop { background: #0f292299; }
 .plan-counts strong { display: block; color: #fff; font: 700 1.5rem/1.2 var(--heading); }
 .pine-card .trouble { color: var(--ink); }
 .pine-card .trouble p { color: var(--ink); }
+
+/* Dashboard. At most two cards side by side, and an odd last one fills its row. */
+.needs { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(160px, 10rem, 34%)), 1fr)); }
+.needs > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.approval-said:empty { position: absolute; }
+.approval-photo img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.handled .meta { display: block; margin-top: 2px; }
+@media (min-width: 1024px) { #today > .button { justify-self: start; min-width: 160px; } }

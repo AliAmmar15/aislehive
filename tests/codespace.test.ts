@@ -10,7 +10,7 @@ import { after, before, test } from 'node:test'
 import { chromium, type Page } from 'playwright-core'
 import { codespaceAddress, startHere } from '../scripts/codespace.ts'
 import { newSecrets, startDatabase } from '../scripts/database.ts'
-import { chrome, freePort, madeUpDatabase, startWeb } from './setup.ts'
+import { chrome, dashboard, freePort, madeUpDatabase, startWeb } from './setup.ts'
 
 const name = 'made-up-space-123'
 const address = codespaceAddress({ CODESPACES: 'true', CODESPACE_NAME: name } as unknown as NodeJS.ProcessEnv)!
@@ -165,7 +165,7 @@ test('signing in, photos and working offline all work at the codespace’s addre
     await page.getByLabel('Email').fill(person.email)
     await page.getByLabel('Password').fill(person.password)
     await page.getByRole('button', { name: 'Sign in' }).click()
-    await heading('Dashboard')
+    await dashboard(page)
     assert.equal(new URL(page.url()).origin, address)
 
     await page.goto(`${address}/deliveries`)
@@ -191,7 +191,7 @@ test('signing in, photos and working offline all work at the codespace’s addre
     await page.goto(`${address}/`)
     await heading('No signal')
     await context.setOffline(false)
-    await heading('Dashboard')
+    await dashboard(page)
     const saved = async () => (await db.owner.query(
       `select 1 from delivery_photos p join deliveries d on d.id = p.delivery_id join vendors v on v.id = d.vendor_id where v.name = 'Tunnel Farms'`)).rowCount
     for (const end = Date.now() + 60_000; !(await saved());) {
@@ -204,7 +204,7 @@ test('signing in, photos and working offline all work at the codespace’s addre
     await page.goto(`${address}/deliveries`)
     await heading('GitHub sign-in')
     await page.goto(`${address}/tunnel-sign-in`)
-    await heading('Dashboard')
+    await dashboard(page)
 
     // The codespace stops, then starts again.
     tunnel.stopped = true
@@ -215,7 +215,7 @@ test('signing in, photos and working offline all work at the codespace’s addre
     await page.goto(`${address}/`)
     await heading('No signal')
     tunnel.stopped = false
-    await heading('Dashboard')
+    await dashboard(page)
   } finally {
     await browser.close()
     await tunnel.stop()
