@@ -18,10 +18,10 @@ const icons: Record<string, LucideIcon> = {
 type Props = {
   person: { name: string; role: Role; storeName: string }
   slug: string
-  title: string
+  title: ReactNode
   subtitle?: ReactNode
   /** Shown above the title on laptops, where the store name is already in the sidebar. */
-  day?: string
+  day?: ReactNode
   back?: ReactNode
   action?: ReactNode
   linkTo?: (slug: string) => string

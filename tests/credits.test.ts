@@ -123,14 +123,14 @@ test('a shortage is followed through to paid, with the math in whole cents and a
     [seen.claim.state, seen.claim.quantity, seen.claim.unitCostCents, seen.claim.amountCents, seen.claim.leftCents],
     ['draft', 2, 490, 980, 980],
   )
-  assert.deepEqual(await totals(), { ...before, notSentCents: before.notSentCents + 980, openCents: before.openCents + 980 })
+  assert.deepEqual(await totals(), { ...before, notSentCents: before.notSentCents + 980, openCents: before.openCents + 980, claimedCents: before.claimedCents + 980 })
   await steps(id, 'approve')
   assert.equal((await totals()).notSentCents, before.notSentCents + 980, 'approved is still not sent')
   await steps(id, 'send', 'promise')
-  assert.deepEqual(await totals(), { ...before, waitingCents: before.waitingCents + 980, openCents: before.openCents + 980 })
+  assert.deepEqual(await totals(), { ...before, waitingCents: before.waitingCents + 980, openCents: before.openCents + 980, claimedCents: before.claimedCents + 980 })
   const credit = await creditOf(980, { number: 'CM-1' })
   assert.equal((await match(id, credit, 980)).status, 200)
-  assert.deepEqual(await totals(), { ...before, recoveredCents: before.recoveredCents + 980 })
+  assert.deepEqual(await totals(), { ...before, recoveredCents: before.recoveredCents + 980, claimedCents: before.claimedCents + 980 })
 
   seen = await detail(id)
   assert.deepEqual([seen.claim.state, seen.claim.leftCents], ['paid', 0])
@@ -758,7 +758,7 @@ test('a flagged claim with money matched can be kept or closed, but not cancelle
   const { claim, history } = await detail(id)
   assert.deepEqual([claim.state, claim.matchedCents, claim.leftCents], ['denied', 400, 580])
   assert.deepEqual([history.at(-1)!.kind, history.at(-1)!.amountCents, history.at(-1)!.note], ['denied', 580, 'Only one was missing'])
-  assert.deepEqual(await totals(), { ...before, recoveredCents: before.recoveredCents + 400 }, 'the payment is kept and nothing is open')
+  assert.deepEqual(await totals(), { ...before, recoveredCents: before.recoveredCents + 400, claimedCents: before.claimedCents + 980 }, 'the payment is kept and nothing is open')
   // Reopening keeps the payment too.
   assert.equal((await step(id, 'reopen', { note: 'Vendor changed their mind' })).status, 200)
   assert.deepEqual([(await detail(id)).claim.state, (await totals()).waitingCents], ['partly_paid', before.waitingCents + 580])

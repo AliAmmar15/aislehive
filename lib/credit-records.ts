@@ -131,11 +131,12 @@ export const listCredits = (session: Session) =>
     )).rows
     const [totals] = (await db.query<Totals>(
       `select t."notSent"::float8 as "notSentCents", t.waiting::float8 as "waitingCents",
-              (t."notSent" + t.waiting)::float8 as "openCents", t.recovered::float8 as "recoveredCents"
+              (t."notSent" + t.waiting)::float8 as "openCents", t.recovered::float8 as "recoveredCents", t.claimed::float8 as "claimedCents"
        from (select
          coalesce(sum(amount_cents) filter (where status in ('draft', 'approved')), 0) as "notSent",
          coalesce(sum(amount_cents - matched_cents) filter (where status in ('sent', 'promised')), 0) as waiting,
-         coalesce(sum(matched_cents), 0) as recovered
+         coalesce(sum(matched_cents), 0) as recovered,
+         coalesce(sum(amount_cents) filter (where status <> 'cancelled'), 0) as claimed
        from claims) t`,
     )).rows
     const vendors: { id: string; name: string }[] =

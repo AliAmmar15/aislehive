@@ -126,12 +126,14 @@ test('team members receive no dollar amounts anywhere in the real app', async ()
         const { status, text } = await member.request(url)
         assert.equal(status, 200, url)
         assert.doesNotMatch(text, /\$\d+\.\d\d|priceCents|costCents|profitCents|>Price</, `${kind} on ${url}`)
-        for (const cents of prices) assert.ok(!text.includes((cents / 100).toFixed(2)), `${kind} on ${url}`)
+        // An icon's outline is full of numbers, such as 4.499.
+        const words = text.replace(/ d="[^"]*"/g, '')
+        for (const cents of prices) assert.ok(!words.includes((cents / 100).toFixed(2)), `${kind} on ${url}`)
       }
     }
   }
   const manager = await signedIn(db.maple, 'manager', 'pin')
-  assert.match((await manager.request('/')).text, /\$4\.49/)
+  assert.match((await manager.request('/products')).text, /\$4\.49/)
 })
 
 test('with a PIN on a shared device, nobody gets costs, not even a manager or admin', async () => {

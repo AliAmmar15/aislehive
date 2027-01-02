@@ -58,6 +58,8 @@ Staff changes go through the functions in `db/migrations/008_team.sql`, one at a
 
 The largest claim a manager can approve is in `approval_limits`, which is only ever added to. `change_claim` in `db/migrations/010_approval_limit.sql` enforces it.
 
+The Dashboard is worked out in `lib/dashboard.ts` from the same records as the other screens. It loads once for each page, so the number at the top always matches the cards.
+
 Products come from the register's item list. `docs/register-files.md` says what is read and which headings are guesses.
 
 Sales come from the register's sales report, through `lib/sales-import.ts` and the functions in `db/migrations/009_sales.sql`. Read them only through `current_sales_periods`, so a replaced or undone report never counts twice.

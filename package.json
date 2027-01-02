@@ -8,7 +8,7 @@
   },
   "scripts": {
     "demo": "node scripts/demo.ts",
-    "test": "next build && node --test --test-reporter=spec tests/database.test.ts tests/server.test.ts tests/deliveries.test.ts tests/credits.test.ts tests/credits-screens.test.ts tests/products.test.ts tests/products-screens.test.ts tests/sales.test.ts tests/sales-screens.test.ts tests/team.test.ts tests/team-screens.test.ts tests/browser.test.ts tests/counting.test.ts tests/codespace.test.ts tests/preview.test.ts",
+    "test": "next build && node --test --test-reporter=spec tests/database.test.ts tests/server.test.ts tests/dashboard.test.ts tests/deliveries.test.ts tests/credits.test.ts tests/credits-screens.test.ts tests/products.test.ts tests/products-screens.test.ts tests/sales.test.ts tests/sales-screens.test.ts tests/team.test.ts tests/team-screens.test.ts tests/browser.test.ts tests/counting.test.ts tests/codespace.test.ts tests/preview.test.ts",
     "typecheck": "next typegen && tsc --noEmit",
     "build": "next build"
   },

@@ -71,6 +71,8 @@ export type Totals = {
   /** The two above together. */
   openCents: number
   recoveredCents: number
+  /** Every claim that wasn't cancelled, whatever came of it. */
+  claimedCents: number
 }
 export type HistoryEntry = {
   id: string
